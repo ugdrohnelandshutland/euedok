@@ -417,7 +417,7 @@ final class Divera
         foreach ($items as $it) {
             if ($source === 'alarm') {
                 $start = self::ts($it['date'] ?? $it['ts_create'] ?? null);
-                $end = !empty($it['closed']) ? self::ts($it['ts_close'] ?? $it['ts_update'] ?? null) : null;
+                $end = null; // siehe importData: Schließzeit aus Divera ist kein Einsatzende
                 if (!$start || $start < $now - $window || $start > $now + 3600) {
                     continue;
                 }
@@ -511,7 +511,7 @@ final class Divera
 
         if ($source === 'alarm') {
             $start = self::ts($item['date'] ?? $item['ts_create'] ?? null);
-            $end = !empty($item['closed']) ? self::ts($item['ts_close'] ?? $item['ts_update'] ?? null) : null;
+            $end = null; // Divera schließt Alarme oft automatisch, die Schließzeit ist kein echtes Einsatzende
         } else {
             $start = self::ts($item['start'] ?? null);
             $end = self::ts($item['end'] ?? null);
