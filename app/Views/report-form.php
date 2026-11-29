@@ -104,7 +104,8 @@ $gearLabel = !empty($cfg['modules']['equipment']) ? 'Geräte' : 'Fahrzeuge';
       <input class="in" type="search" id="people-search" placeholder="Person suchen …" autocomplete="off">
       <div class="chips" id="people-chips"></div>
     </div>
-    <div class="sec-t"><span>Eingesetzt (<span id="people-count">0</span>)</span></div>
+    <div class="sec-t"><span>Eingesetzt (<span id="people-count">0</span>)</span>
+      <?php if ($alert): ?><button type="button" class="sec-btn" id="people-swap" hidden><?= icon('refresh') ?>Wechsel</button><?php endif; ?></div>
     <div class="stack" id="people-list"></div>
     <div id="people-sums" class="stack"></div>
   </section>

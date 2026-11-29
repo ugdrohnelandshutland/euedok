@@ -420,14 +420,21 @@
     $('people-chips').innerHTML = html;
 
     $('people-count').textContent = data.personnel.length;
+    var pt = !!cfg.modules.person_times;
+    if ($('people-swap')) $('people-swap').hidden = !(pt && data.personnel.length >= 2);
+    var anyTime = pt && data.personnel.some(hasTime);
     $('people-list').innerHTML = data.personnel.map(function (p) {
       var f = cfg.fields.person.map(function (d) { return fieldControl(d, p.fields[d.id], 'person', p.id); }).join('');
       return '<div class="card pc"' + (timeIssue(p) ? ' data-req="ptime"' : '') + '><div class="hd"><div class="av2">' + esc(initials(p.name)) + '</div><b>' + personLabel(p) + (p.guest ? ' <span class="src">Gast</span>' : '') + '</b>' +
-        (timeBtnOn(p) ? timeBtn(p) : '') + '<button type="button" class="x" data-person-remove="' + esc(p.id) + '" aria-label="' + esc(p.name) + ' entfernen">' + ic('x') + '</button></div>' + timeMark(p) + f + '</div>';
+        (timeBtnOn(p) ? timeBtn(p) : '') + '<button type="button" class="x" data-person-remove="' + esc(p.id) + '" aria-label="' + esc(p.name) + ' entfernen">' + ic('x') + '</button></div>' + (timeMark(p) || (anyTime ? '<div class="ptq">ganze Zeit</div>' : '')) + f + '</div>';
     }).join('');
     renderLead();
     sums();
   }
+  if ($('people-swap')) $('people-swap').addEventListener('click', function () {
+    if (!timeRange()) { toast('Bitte zuerst den Beginn eintragen.', 'warn'); return; }
+    swapDialog();
+  });
   if ($('people-chips')) {
     $('people-chips').addEventListener('click', function (ev) {
       var t = ev.target.closest('[data-ptime]');
@@ -487,37 +494,30 @@
     if (f && t && f >= t) return '„Gekommen“ nach „Gegangen“';
     return '';
   }
+  function timeShort(v) {
+    var day = (data.start || '').slice(0, 10);
+    return (v.slice(0, 10) !== day ? v.slice(8, 10) + '.' + v.slice(5, 7) + '. ' : '') + v.slice(11, 16);
+  }
   function timeMark(p) {
     if (!hasTime(p)) return '';
-    var day = (data.start || '').slice(0, 10);
-    var f = function (v) { return (v.slice(0, 10) !== day ? v.slice(8, 10) + '.' + v.slice(5, 7) + '. ' : '') + v.slice(11, 16); };
+    var f = timeShort;
     var txt = p.from && p.to ? 'ab ' + f(p.from) + ' – bis ' + f(p.to) : (p.from ? 'ab ' + f(p.from) : 'bis ' + f(p.to));
     var bad = timeIssue(p);
     return '<button type="button" class="ptm' + (bad ? ' bad' : '') + '" data-ptime="' + esc(p.id) + '">' + ic(bad ? 'alert' : 'clock') + '<span>' + esc(txt) + (bad ? ' · ' + esc(bad) : '') + '</span></button>';
   }
   window.EUEDOK.personTime = { candidates: timeCandidates, needDaySelect: needDaySelect, days: rangeDays }; // für Tests
 
-  function timeDialog(id) {
-    var p = null;
-    data.personnel.forEach(function (x) { if (x.id === id) p = x; });
-    if (!p) return;
-    var rg = timeRange();
-    if (!rg) { toast('Bitte zuerst den Beginn eintragen.', 'warn'); return; }
-    var days = rangeDays(rg.s, rg.e);
-    var row = function (k, label) {
-      var v = p[k] || '';
-      return '<div class="dt-row"><label class="f">' + label + '<input class="in" type="time" data-t="' + k + '" value="' + esc(v.slice(11, 16)) + '"></label><button type="button" class="btn" data-now="' + k + '">Jetzt</button>' +
-        '<label class="f" data-dwrap="' + k + '" hidden>Tag<select class="in" data-d="' + k + '">' + days.map(function (d) {
-          return '<option value="' + d + '"' + (v.slice(0, 10) === d ? ' selected' : '') + '>' + dayLabel(d) + '</option>';
-        }).join('') + '</select></label></div>';
-    };
-    var d = dialog('<h2>' + ic('clock') + 'Abweichende Zeit</h2>' +
-      '<p class="muted small"><b>' + personLabel(p) + '</b> · Bericht ' + esc(fmtDt(data.start)) + ' – ' + (data.end ? esc(fmtDt(data.end)) : 'läuft noch') + '. Leer lassen = Beginn bzw. Ende des Berichts.</p>' +
-      row('from', 'Gekommen') + row('to', 'Gegangen') +
-      '<div class="msg warn" data-err hidden>' + ic('alert') + '<span></span></div>' +
-      '<div class="acts"><button type="button" class="btn pri" data-act="ok">' + ic('check') + 'OK</button>' +
-      '<button type="button" class="btn" data-act="reset">Zurücksetzen</button><button type="button" class="btn" data-act="cancel">Abbrechen</button></div>');
-    var q = function (sel) { return d.el.querySelector(sel); };
+  // Zeitzeile (Uhrzeit + „Jetzt“ + Tagesauswahl), gemeinsam für Einzel- und Wechsel-Dialog
+  function timeRowHtml(k, label, v, days) {
+    return '<div class="dt-row"><label class="f">' + label + '<input class="in" type="time" data-t="' + k + '" value="' + esc(v.slice(11, 16)) + '"></label><button type="button" class="btn" data-now="' + k + '">Jetzt</button>' +
+      '<label class="f" data-dwrap="' + k + '" hidden>Tag<select class="in" data-d="' + k + '">' + days.map(function (d) {
+        return '<option value="' + d + '"' + (v.slice(0, 10) === d ? ' selected' : '') + '>' + dayLabel(d) + '</option>';
+      }).join('') + '</select></label></div>';
+  }
+  // verdrahtet die Zeilen für „from“/„to“ in root; onEdit(k) nach jeder Nutzereingabe
+  function timeBind(root, rg, days, onEdit) {
+    var q = function (sel) { return root.querySelector(sel); };
+    var exact = {}; // per „Jetzt“ gesetzter, echter Zeitpunkt (kein Tag-Schluss)
     var sync = function (k) {
       var hm = q('[data-t="' + k + '"]').value, sel = q('[data-d="' + k + '"]');
       q('[data-dwrap="' + k + '"]').hidden = !needDaySelect(hm, rg.s, rg.e);
@@ -532,25 +532,125 @@
       if (!v || v < rg.s || v > rg.e) return { err: '„' + label + '“ liegt außerhalb von Beginn und Ende des Berichts.' };
       return { v: v };
     };
-    var exact = {}; // per „Jetzt“ gesetzter, echter Zeitpunkt (kein Tag-Schluss)
+    var edit = function (k) { if (onEdit) onEdit(k); };
     ['from', 'to'].forEach(function (k) {
       sync(k);
-      q('[data-t="' + k + '"]').addEventListener('input', function () { delete exact[k]; sync(k); });
-      q('[data-d="' + k + '"]').addEventListener('change', function () { delete exact[k]; });
+      q('[data-t="' + k + '"]').addEventListener('input', function () { delete exact[k]; sync(k); edit(k); });
+      q('[data-d="' + k + '"]').addEventListener('change', function () { delete exact[k]; edit(k); });
     });
-    d.el.addEventListener('click', function (ev) {
+    root.addEventListener('click', function (ev) {
       var n = ev.target.closest('[data-now]');
-      if (n) {
-        var k = n.getAttribute('data-now'), now = localIso(new Date()), sel = q('[data-d="' + k + '"]');
-        q('[data-t="' + k + '"]').value = now.slice(11, 16);
-        if (!Array.prototype.some.call(sel.options, function (o) { return o.value === now.slice(0, 10); })) {
-          var o = document.createElement('option'); o.value = now.slice(0, 10); o.textContent = dayLabel(o.value); sel.appendChild(o);
-        }
-        sel.value = now.slice(0, 10);
-        exact[k] = now;
-        q('[data-dwrap="' + k + '"]').hidden = !needDaySelect(now.slice(11, 16), rg.s, rg.e) && sel.options.length === days.length;
-        return;
+      if (!n) return;
+      var k = n.getAttribute('data-now'), now = localIso(new Date()), sel = q('[data-d="' + k + '"]');
+      q('[data-t="' + k + '"]').value = now.slice(11, 16);
+      if (!Array.prototype.some.call(sel.options, function (o) { return o.value === now.slice(0, 10); })) {
+        var o = document.createElement('option'); o.value = now.slice(0, 10); o.textContent = dayLabel(o.value); sel.appendChild(o);
       }
+      sel.value = now.slice(0, 10);
+      exact[k] = now;
+      q('[data-dwrap="' + k + '"]').hidden = !needDaySelect(now.slice(11, 16), rg.s, rg.e) && sel.options.length === days.length;
+      edit(k);
+    });
+    // „Gehen bis“ übernimmt „Kommen ab“ (Zeit, Tag, Jetzt-Wert)
+    var mirror = function () {
+      q('[data-t="to"]').value = q('[data-t="from"]').value;
+      q('[data-d="to"]').innerHTML = q('[data-d="from"]').innerHTML;
+      q('[data-d="to"]').value = q('[data-d="from"]').value;
+      if (exact.from) exact.to = exact.from; else delete exact.to;
+      q('[data-dwrap="to"]').hidden = q('[data-dwrap="from"]').hidden;
+    };
+    return { read: read, mirror: mirror };
+  }
+
+  /* Personalwechsel: Gruppen-Zeit für „kommt“ (from) und „geht“ (to); Einzelzeiten über den Dialog „Zeit“. */
+  function swapDialog() {
+    var rg = timeRange();
+    if (!rg) return;
+    var days = rangeDays(rg.s, rg.e);
+    var here = data.personnel.filter(function (p) { return !p.to; });
+    var gone = data.personnel.filter(function (p) { return !!p.to; });
+    var st = {};
+    here.forEach(function (p) { st[p.id] = 'stay'; });
+    var touched = false; // „Gehen bis“ selbst bearbeitet → nicht mehr spiegeln
+    var d = dialog('<h2>' + ic('refresh') + 'Personalwechsel</h2>' +
+      '<p class="muted small">Bericht ' + esc(fmtDt(data.start)) + ' – ' + (data.end ? esc(fmtDt(data.end)) : 'läuft noch') + '</p>' +
+      timeRowHtml('from', 'Kommen ab', '', days) + timeRowHtml('to', 'Gehen bis', '', days) +
+      '<p class="muted small" data-hint hidden></p>' +
+      '<div class="swap-cnt"><b>Personal · ' + here.length + '</b><span data-cnt></span></div>' +
+      '<div class="swap-list" data-swl></div>' +
+      (gone.length ? '<div class="swap-cnt"><b>Schon gegangen</b></div><div class="swap-list">' + gone.map(function (p) {
+        return '<div class="swap-row"><div class="swap-who"><span class="swap-nm">' + personLabel(p) + '</span><span class="swap-st">bis ' + esc(timeShort(p.to)) + '</span></div></div>';
+      }).join('') + '</div>' : '') +
+      '<div class="msg warn" data-err hidden>' + ic('alert') + '<span></span></div>' +
+      '<div class="acts"><button type="button" class="btn pri" data-act="ok">' + ic('check') + 'Übernehmen</button>' +
+      '<button type="button" class="btn" data-act="cancel">Abbrechen</button></div>');
+    var q = function (sel) { return d.el.querySelector(sel); };
+    var ctl = timeBind(d.el, rg, days, function (k) {
+      if (k === 'to') touched = true; else if (!touched) ctl.mirror();
+      upd();
+    });
+    var upd = function () {
+      var f = ctl.read('from', 'Kommen ab'), t = ctl.read('to', 'Gehen bis');
+      var nc = 0, ng = 0;
+      here.forEach(function (p) { if (st[p.id] === 'come') nc++; else if (st[p.id] === 'go') ng++; });
+      q('[data-cnt]').textContent = nc + ' kommen · ' + ng + ' gehen';
+      var h = q('[data-hint]');
+      h.hidden = !(nc && ng && f.v && t.v && t.v > f.v);
+      if (!h.hidden) h.textContent = 'Übergabe ' + Math.round((new Date(t.v) - new Date(f.v)) / 6e4) + ' Min – beide Gruppen gleichzeitig vor Ort';
+      q('[data-err]').hidden = true;
+      q('[data-swl]').innerHTML = here.map(function (p) {
+        var s = st[p.id];
+        return '<div class="swap-row"><div class="swap-who"><span class="swap-nm">' + personLabel(p) + '</span><span class="swap-st">' + (p.from ? 'ab ' + esc(timeShort(p.from)) : 'ganze Zeit') + '</span></div>' +
+          '<div class="seg" role="group" aria-label="' + esc(p.name) + '">' + [['stay', 'bleibt'], ['come', 'kommt'], ['go', 'geht']].map(function (m) {
+            return '<button type="button" data-mode="' + m[0] + '" data-id="' + esc(p.id) + '" class="' + (s === m[0] ? 'on' : '') + '" aria-pressed="' + (s === m[0] ? 'true' : 'false') + '"' + (m[0] === 'come' && p.from ? ' disabled' : '') + '>' + m[1] + '</button>';
+          }).join('') + '</div></div>';
+      }).join('');
+    };
+    upd();
+    d.el.addEventListener('click', function (ev) {
+      var m = ev.target.closest('[data-mode]');
+      if (m) { if (!m.disabled) { st[m.getAttribute('data-id')] = m.getAttribute('data-mode'); upd(); } return; }
+      var a = ev.target.closest('[data-act]');
+      if (!a) { if (ev.target === d.el) d.close(); return; }
+      if (a.getAttribute('data-act') === 'cancel') { d.close(); return; }
+      var chg = here.filter(function (p) { return st[p.id] !== 'stay'; });
+      if (!chg.length) { d.close(); return; }
+      var f = ctl.read('from', 'Kommen ab'), t = ctl.read('to', 'Gehen bis'), err = '';
+      if (chg.some(function (p) { return st[p.id] === 'come'; })) err = f.err || (f.v ? '' : 'Bitte „Kommen ab“ eintragen.');
+      if (!err && chg.some(function (p) { return st[p.id] === 'go'; })) err = t.err || (t.v ? '' : 'Bitte „Gehen bis“ eintragen.');
+      var res = [];
+      chg.forEach(function (p) {
+        if (err) return;
+        var come = st[p.id] === 'come', v = come ? f.v : t.v;
+        var fe = (come ? v : p.from) || data.start, te = (come ? p.to : v) || data.end;
+        if (fe && te && fe >= te) { err = p.name + ': „Gekommen“ muss vor „Gegangen“ liegen.'; return; }
+        res.push([p, come ? 'from' : 'to', v]);
+      });
+      if (err) { var box = q('[data-err]'); box.querySelector('span').textContent = err; box.hidden = false; return; }
+      res.forEach(function (r) { r[0][r[1]] = r[2]; });
+      d.close();
+      renderPeople();
+      changed();
+    });
+  }
+
+  function timeDialog(id) {
+    var p = null;
+    data.personnel.forEach(function (x) { if (x.id === id) p = x; });
+    if (!p) return;
+    var rg = timeRange();
+    if (!rg) { toast('Bitte zuerst den Beginn eintragen.', 'warn'); return; }
+    var days = rangeDays(rg.s, rg.e);
+    var row = function (k, label) { return timeRowHtml(k, label, p[k] || '', days); };
+    var d = dialog('<h2>' + ic('clock') + 'Abweichende Zeit</h2>' +
+      '<p class="muted small"><b>' + personLabel(p) + '</b> · Bericht ' + esc(fmtDt(data.start)) + ' – ' + (data.end ? esc(fmtDt(data.end)) : 'läuft noch') + '. Leer lassen = Beginn bzw. Ende des Berichts.</p>' +
+      row('from', 'Gekommen') + row('to', 'Gegangen') +
+      '<div class="msg warn" data-err hidden>' + ic('alert') + '<span></span></div>' +
+      '<div class="acts"><button type="button" class="btn pri" data-act="ok">' + ic('check') + 'OK</button>' +
+      '<button type="button" class="btn" data-act="reset">Zurücksetzen</button><button type="button" class="btn" data-act="cancel">Abbrechen</button></div>');
+    var q = function (sel) { return d.el.querySelector(sel); };
+    var read = timeBind(d.el, rg, days).read;
+    d.el.addEventListener('click', function (ev) {
       var a = ev.target.closest('[data-act]');
       if (!a) { if (ev.target === d.el) d.close(); return; }
       var act = a.getAttribute('data-act');
