@@ -112,6 +112,24 @@ function csrf_check(): void
     }
 }
 
+/** Einmal-Token für ein Formular ausgeben. Mehrere Tabs erlaubt, die Liste behält die letzten 10. */
+function once_issue(string $scope): string
+{
+    $t = bin2hex(random_bytes(12));
+    $_SESSION['once'][$scope] = array_slice(($_SESSION['once'][$scope] ?? []) + [$t => true], -10, null, true);
+    return $t;
+}
+
+/** Token einlösen: true nur beim ersten Mal (Doppelklick, Neuladen oder fehlendes Token → false). */
+function once_use(string $scope, mixed $token): bool
+{
+    if (!is_string($token) || !isset($_SESSION['once'][$scope][$token])) {
+        return false;
+    }
+    unset($_SESSION['once'][$scope][$token]);
+    return true;
+}
+
 function flash(?string $message = null, string $kind = 'ok'): ?array
 {
     if ($message !== null) {

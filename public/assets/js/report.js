@@ -1182,11 +1182,12 @@
       var a = ev.target.closest('[data-act]');
       if (!a) return;
       if (a.getAttribute('data-act') === 'no') { d.close(); return; }
-      a.disabled = true;
-      a.innerHTML = 'Wird abgeschlossen …';
+      d.close();
+      var lock = window.EUEDOK.busy(cfg.correction ? 'Korrektur wird abgeschlossen …' : 'Bericht wird abgeschlossen …',
+        (cfg.correction ? 'PDF wird neu erzeugt' : 'PDF wird erzeugt') + (cfg.mail ? (cfg.correction ? ' und erneut per Mail versendet.' : ' und per Mail versendet.') : '.'), true);
       clearTimeout(saveTimer);
       api('close', { n: cfg.number, rev: rev, data: data }).then(function (res) {
-        d.close();
+        lock.close();
         if (res.ok) { finish(res); return; }
         if (res.missing) { markMissing(Object.keys(res.missing), res.missing); return; }
         if (res.offline) { toast('Keine Verbindung – Abschließen braucht Netz. Deine Eingaben sind auf dem Gerät gesichert.', 'warn'); return; }

@@ -49,7 +49,7 @@ $actions = [
 
   <?php if (($meta['mail']['status'] ?? '') === 'failed'): ?>
   <div class="msg warn"><?= icon('alert') ?><span style="flex:1">Mailversand fehlgeschlagen: <?= e($meta['mail']['error'] ?? '') ?></span>
-    <form method="post" action="<?= e(base_url('actions/resend')) ?>"><?= csrf_field() ?><input type="hidden" name="n" value="<?= e($r['report_number']) ?>"><button class="btn sm"><?= icon('send') ?>Erneut senden</button></form></div>
+    <form method="post" action="<?= e(base_url('actions/resend')) ?>" data-busy="Bericht wird erneut versendet …" data-busy-text="PDF und JSON gehen per Mail an die Empfänger."><?= csrf_field() ?><input type="hidden" name="n" value="<?= e($r['report_number']) ?>"><button class="btn sm"><?= icon('send') ?>Erneut senden</button></form></div>
   <?php endif; ?>
 
   <div class="grid2">

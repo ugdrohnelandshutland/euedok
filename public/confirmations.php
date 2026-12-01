@@ -42,6 +42,11 @@ $resend = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
+    // Einmal-Token: ein zweites Absenden desselben Formulars (Doppelklick, Neuladen) verschickt nichts doppelt
+    if (!once_use('confirm', $_POST['once'] ?? null)) {
+        flash('Dieses Formular wurde bereits abgeschickt. Es wurde nichts doppelt versendet.', 'warn');
+        redirect($self);
+    }
     [$rows, $errors, $values] = Confirmations::validate($people, is_array($_POST['p'] ?? null) ? $_POST['p'] : []);
     [$templateId, $tplError] = Confirmations::chooseTemplate($_POST['template'] ?? null);
     if ($tplError !== null) {
@@ -77,5 +82,5 @@ if (($_SESSION['confirm_results']['n'] ?? null) === $number) {
 }
 
 render('partials/head', ['title' => Confirmations::title($r['type']) . 'en ' . $number, 'nav' => 'reports']);
-render('confirmations', ['r' => $r, 'people' => $people, 'values' => $values, 'errors' => $errors, 'results' => $results, 'notReady' => Confirmations::notReady($templateId), 'templateId' => $templateId, 'resend' => isset($_GET['e']) ? (string) (int) $_GET['e'] : (is_string($_POST['e'] ?? null) ? $_POST['e'] : null)]);
+render('confirmations', ['r' => $r, 'people' => $people, 'values' => $values, 'errors' => $errors, 'results' => $results, 'notReady' => Confirmations::notReady($templateId), 'templateId' => $templateId, 'once' => once_issue('confirm'), 'resend' => isset($_GET['e']) ? (string) (int) $_GET['e'] : (is_string($_POST['e'] ?? null) ? $_POST['e'] : null)]);
 render('partials/foot', ['nav' => 'reports']);

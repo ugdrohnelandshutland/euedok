@@ -308,7 +308,7 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
         <p class="hint">Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt.</p>
         <button class="btn pri"><?= icon('check') ?>Speichern</button>
       </form>
-      <form method="post" action="<?= $action('test-mail') ?>"><?= csrf_field() ?><button class="btn"><?= icon('send') ?>Testmail an die Empfänger senden</button></form>
+      <form method="post" action="<?= $action('test-mail') ?>" data-busy="Testmail wird gesendet …" data-busy-text="Die Verbindung zum Mailserver wird geprüft."><?= csrf_field() ?><button class="btn"><?= icon('send') ?>Testmail an die Empfänger senden</button></form>
 
 <?php elseif ($section === 'confirmation'):
     $cf = Confirmations::config();
@@ -492,7 +492,7 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
         </section>
         <button class="btn pri"><?= icon('check') ?>Speichern</button>
       </form>
-      <form method="post" action="<?= $action('test-divera') ?>"><?= csrf_field() ?><button class="btn"<?= $d['api_key_enc'] ? '' : ' disabled' ?>><?= icon('refresh') ?>Testabruf</button></form>
+      <form method="post" action="<?= $action('test-divera') ?>" data-busy="Divera247 wird abgefragt …" data-busy-text="Die Verbindung zu Divera247 wird geprüft."><?= csrf_field() ?><button class="btn"<?= $d['api_key_enc'] ? '' : ' disabled' ?>><?= icon('refresh') ?>Testabruf</button></form>
 
 <?php elseif ($section === 'users'):
     $people = Settings::masterData()['personnel'];
@@ -700,7 +700,7 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
       <section class="card stack">
         <h3><?= icon('refresh') ?>Nach Updates suchen</h3>
         <p class="hint">EÜDOK fragt GitHub (<span class="mono"><?= e(Updater::REPO) ?></span>).</p>
-        <form method="post" action="<?= $action('update-check') ?>"><?= csrf_field() ?><button class="btn"><?= icon('search') ?>Jetzt nach Updates suchen</button></form>
+        <form method="post" action="<?= $action('update-check') ?>" data-busy="Suche nach Updates …" data-busy-text="GitHub wird nach einer neuen Version gefragt."><?= csrf_field() ?><button class="btn"><?= icon('search') ?>Jetzt nach Updates suchen</button></form>
         <?php if ($chk && !$chk['ok']): ?>
         <div class="msg err"><?= icon('alert') ?><span><?= e($chk['error']) ?> (<?= e(fmt_datetime($chk['checked_at'])) ?>)</span></div>
         <?php elseif ($chk): ?>
@@ -715,7 +715,7 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
           <?php elseif ($problems): ?>
           <div class="msg warn"><?= icon('alert') ?><span>Installation erst möglich, wenn die Hinweise oben behoben sind.</span></div>
           <?php else: ?>
-          <form method="post" action="<?= $action('update-install') ?>" class="stack">
+          <form method="post" action="<?= $action('update-install') ?>" class="stack" data-busy="Update wird installiert …" data-busy-text="Das Paket wird geladen, geprüft und installiert.">
             <?= csrf_field() ?><input type="hidden" name="version" value="<?= e($chk['version']) ?>">
             <?= $pwField ?>
             <p class="hint">Das Paket wird von GitHub geladen und nur installiert, wenn seine Signatur stimmt. Berichte und Einstellungen (<span class="mono">data/</span>) bleiben unverändert. Während des Austauschs (wenige Sekunden) sehen andere kurz „Update läuft“. Startet EÜDOK danach nicht fehlerfrei, wird die bisherige Version automatisch wiederhergestellt.</p>
@@ -741,7 +741,7 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
         <h3><?= icon('archive') ?>Vorherige Version</h3>
         <?php if ($prev): ?>
         <p>Version <b><?= e($prev['version']) ?></b> ist gesichert (ersetzt <?= e(fmt_datetime($prev['replaced_at'])) ?>).</p>
-        <form method="post" action="<?= $action('update-rollback') ?>" class="stack">
+        <form method="post" action="<?= $action('update-rollback') ?>" class="stack" data-busy="Vorherige Version wird wiederhergestellt …">
           <?= csrf_field() ?>
           <?= $pwField ?>
           <button class="btn" data-confirm="Version <?= e($prev['version']) ?> wiederherstellen? Die aktuelle Version <?= e(EUEDOK_VERSION) ?> wird dafür zur „vorherigen“."><?= icon('refresh') ?>Version <?= e($prev['version']) ?> wiederherstellen</button>

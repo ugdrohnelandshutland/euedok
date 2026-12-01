@@ -427,6 +427,17 @@ body.report{background:var(--ground)}
 .dlg{background:var(--strip);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow);width:100%;max-width:520px;max-height:calc(100vh - 24px);overflow:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
 .dlg h2{display:flex;align-items:center;gap:10px}
 .dlg .acts{display:flex;flex-direction:column;gap:8px}
+
+/* Sperre bei langen Aktionen (EUEDOK.busy) */
+.busy-bg{position:fixed;inset:0;z-index:100;background:rgba(9,17,28,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.busy-box{background:var(--strip);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow);width:100%;max-width:340px;padding:24px 24px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;outline:none}
+.busy-box b{font-size:16px}
+.busy-box p{margin:0;color:var(--quiet);font-size:14px;line-height:1.5}
+.busy-box .busy-tx:empty{display:none}
+.busy-box .busy-keep{font-weight:600;color:var(--text)}
+.busy-sp{width:36px;height:36px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);margin-bottom:6px;animation:busy-r .9s linear infinite}
+@keyframes busy-r{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.busy-sp{animation-duration:3s}}
 .dlg.tb-dlg{max-width:560px;height:auto;max-height:calc(100vh - 24px);max-height:min(680px,calc(100dvh - 24px));overflow:hidden;gap:10px;padding:16px}
 .dlg.tb-dlg h2{font-size:18px}
 .tb-x{margin-left:auto;width:44px;height:44px;border:0;background:none;color:var(--text);display:grid;place-items:center;cursor:pointer;border-radius:var(--r-s)}

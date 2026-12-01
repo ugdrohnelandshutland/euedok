@@ -3,7 +3,7 @@ use Euedok\Confirmations;
 use Euedok\Reports;
 use Euedok\Settings;
 
-/** @var array $r @var array $people @var array $values @var array $errors @var ?array $results @var ?string $notReady @var ?string $templateId @var ?string $resend */
+/** @var array $r @var array $people @var array $values @var array $errors @var ?array $results @var ?string $notReady @var ?string $templateId @var string $once @var ?string $resend */
 $title = Confirmations::title($r['type']);
 $n = rawurlencode($r['report_number']);
 $cc = Settings::get('confirmation')['cc'];
@@ -29,8 +29,8 @@ $cc = Settings::get('confirmation')['cc'];
   <?php foreach ($errors as $err): ?><div class="msg err"><?= icon('alert') ?><span><?= e($err) ?></span></div><?php endforeach; ?>
   <?php if ($notReady !== null && !in_array($notReady, $errors, true)): ?><div class="msg warn"><?= icon('alert') ?><span><?= e($notReady) ?></span></div><?php endif; ?>
 
-  <form method="post" action="<?= e(base_url('reports/' . $n . '/confirmations')) ?>" class="stack">
-    <?= csrf_field() ?>
+  <form method="post" action="<?= e(base_url('reports/' . $n . '/confirmations')) ?>" class="stack" data-busy="Bestätigungen werden versendet …" data-busy-text="Für jede Person wird ein PDF erzeugt und per Mail versendet.">
+    <?= csrf_field() ?><input type="hidden" name="once" value="<?= e($once) ?>">
     <?php if ($resend !== null): ?><input type="hidden" name="e" value="<?= e($resend) ?>"><?php endif; ?>
     <?php $templates = Confirmations::templates(); ?>
     <?php if (count($templates) === 1): ?>

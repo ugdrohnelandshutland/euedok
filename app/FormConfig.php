@@ -23,6 +23,7 @@ final class FormConfig
             'status' => $report['status'],
             'mode' => $opts['mode'],
             'correction' => !empty($opts['correction']),
+            'mail' => Mailer::enabled(),
             'updated_at' => $meta['updated_at'] ?? null,
             'report' => $report,
             'type' => ['id' => $type['id'], 'label' => $type['label'], 'style' => $type['style'] ?? 'calm', 'lead_label' => $type['lead_label'] ?? 'Leitung', 'title' => Reports::documentTitle($type)],

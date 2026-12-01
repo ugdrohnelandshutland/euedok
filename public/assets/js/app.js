@@ -203,6 +203,7 @@
     var updateSel = function () {
       var c = selForm.querySelectorAll('input[name$="[sel]"]:checked').length;
       selLabel.textContent = c === 0 ? 'Bestätigungen senden' : c + (c === 1 ? ' Bestätigung senden' : ' Bestätigungen senden');
+      selForm.setAttribute('data-busy', c === 1 ? 'Bestätigung wird versendet …' : c + ' Bestätigungen werden versendet …');
       // „nicht bereit“ (Vorlage fehlt o. ä.) bleibt immer gesperrt
       selSend.disabled = c === 0 || selSend.hasAttribute('data-not-ready');
     };
@@ -411,5 +412,44 @@
     openPdf(a, a.hasAttribute('data-img'));
   });
 
-  window.EUEDOK = { api: api, toast: toast, csrf: csrf };
+  /* ---- Sperre bei langen Aktionen (PDF, Mail, Update): sperrt die ganze Seite, bis die Antwort kommt ---- */
+  var busyCtl = null;
+  function noLeave(ev) { ev.preventDefault(); ev.returnValue = ''; }
+  /** title: was passiert, text: Erklärung. warn: beim Verlassen nachfragen (nur bei fetch, nicht bei Formularen). */
+  function busy(title, text, warn) {
+    if (busyCtl) return busyCtl;
+    var el = document.createElement('div');
+    el.className = 'busy-bg';
+    el.innerHTML = '<div class="busy-box" role="alertdialog" aria-labelledby="busy-t" aria-describedby="busy-d busy-k" aria-modal="true" aria-busy="true" aria-live="assertive" tabindex="-1">'
+      + '<span class="busy-sp" aria-hidden="true"></span><b id="busy-t"></b><p class="busy-tx" id="busy-d"></p><p class="busy-keep" id="busy-k">Bitte Seite geöffnet lassen.</p></div>';
+    el.querySelector('b').textContent = title;
+    var tx = el.querySelector('.busy-tx');
+    tx.textContent = text || '';
+    var others = Array.prototype.filter.call(document.body.children, function (c) { return !c.inert; });
+    others.forEach(function (c) { c.inert = true; });
+    document.body.appendChild(el);
+    el.firstChild.focus();
+    if (warn) window.addEventListener('beforeunload', noLeave);
+    busyCtl = {
+      close: function () {
+        window.removeEventListener('beforeunload', noLeave);
+        others.forEach(function (c) { c.inert = false; });
+        el.remove();
+        busyCtl = null;
+      }
+    };
+    return busyCtl;
+  }
+
+  // Formulare mit data-busy: Sperre beim Absenden (data-confirm verhindert vorher schon das Absenden)
+  document.addEventListener('submit', function (ev) {
+    var f = ev.target.closest('form[data-busy]');
+    if (!f || ev.defaultPrevented) return;
+    if (busyCtl) { ev.preventDefault(); return; }
+    busy(f.getAttribute('data-busy'), f.getAttribute('data-busy-text'));
+  });
+  // Zurück-Taste nach dem Absenden: Seite kommt aus dem Cache, die Sperre muss weg
+  window.addEventListener('pageshow', function (ev) { if (ev.persisted && busyCtl) busyCtl.close(); });
+
+  window.EUEDOK = { api: api, toast: toast, csrf: csrf, busy: busy };
 })();

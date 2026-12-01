@@ -26,7 +26,7 @@ final class Mailer
             $mail->isSMTP();
             $mail->Host = (string) $m['smtp_host'];
             $mail->Port = (int) $m['smtp_port'];
-            $mail->Timeout = 15;
+            $mail->Timeout = 20;
             $mail->SMTPSecure = match ($m['smtp_security']) {
                 'ssl' => PHPMailer::ENCRYPTION_SMTPS,
                 'none' => '',
