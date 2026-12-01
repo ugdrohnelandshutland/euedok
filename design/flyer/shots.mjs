@@ -5,11 +5,14 @@
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-process.env.PUPPETEER_CACHE_DIR ??= 'C:/Users/Florian/tools/html2pdf/.cache';
-const require = createRequire('C:/Users/Florian/tools/html2pdf/package.json');
+// Puppeteer liegt im html2pdf-Werkzeug (Standard: ~/tools/html2pdf), anderer Ort über HTML2PDF_DIR
+const tool = process.env.HTML2PDF_DIR || path.join(os.homedir(), 'tools/html2pdf');
+process.env.PUPPETEER_CACHE_DIR ??= path.join(tool, '.cache');
+const require = createRequire(path.join(tool, 'package.json'));
 const puppeteer = require('puppeteer');
 
 const here = path.dirname(fileURLToPath(import.meta.url));

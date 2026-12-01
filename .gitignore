@@ -23,3 +23,6 @@ tools/deploy.local.psd1
 
 # Flyer-Screenshots (werden mit design/flyer/shots.mjs aus der lokalen App erzeugt)
 /design/flyer/shots/
+
+# lokale Dev-Server-Einstellung der Claude-App (Pfad zu PHP)
+/.claude/launch.json
