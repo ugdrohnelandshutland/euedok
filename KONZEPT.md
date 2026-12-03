@@ -172,7 +172,7 @@ Fahrzeuge · Alarmierung · Mailversand · Divera247 · Zugänge · QR-Zugänge 
 - Berichtsarten (Standard: Einsatz, Übung; erweiterbar z. B. Ausbildung, Wartung) mit
   Darstellung „Einsatz (rot)“ / „Neutral (blau)“ und Divera-Quelle (Alarme / Termine / keine)
 - Nummernformat je Art (Standard: `E-{YYYY}-{NNN}`, `U-{YYYY}-{NNN}`, Zählung pro Jahr)
-- Module an/aus: Personal, Geräte, **Fahrzeuge**, Defekte/Vorfälle, Alarmierung, **Abweichende Zeiten pro Person** (Standard an)
+- Module an/aus: Personal, Geräte, **Fahrzeuge**, Defekte/Vorfälle, Alarmierung, **Abweichende Zeiten pro Person** (Standard an), **Abweichende Zeiten pro Fahrzeug** (Standard an)
 - Pflichtfelder zum Abschließen (Standard: Art, Beginn, Ende, Ort, Thema,
   mind. eine Person, Einheitsführer)
 - **Zusatzfelder** – drei Arten, gleiche Feldtypen (Zahl, Text, Auswahl, Haken, Datum),
@@ -455,7 +455,11 @@ Die genauen API-Felder für Termine und Zusagen werden bei der Umsetzung geprüf
   danach nie wieder angezeigt (nur „hinterlegt ✓“ / „ersetzen“); er kommt **nie** in den
   Browser.
 - Divera-API v2: `/api/v2/pull/all` (Personal, Fahrzeuge, Rückmeldestatus der Einheit),
-  `/api/v2/alarms` (Alarme mit Rückmeldungen) und `/api/v2/events` (Termine mit Zusagen).
+  `/api/v2/alarms` (Alarme mit Rückmeldungen), `/api/v2/events` (Termine mit Zusagen) und
+  `/api/v2/using-vehicles/get-status-log` (Statuswechsel der Fahrzeuge für Aus-/Einrückzeiten:
+  Status 3 = ausgerückt, erster Status 2 danach = eingerückt). Dieser Endpunkt ist nicht
+  dokumentiert (Divera nutzt ihn im eigenen Dashboard): `id` filtert auf ein Fahrzeug, `ts` liefert
+  Einträge ab diesem Zeitpunkt, höchstens 5 je Fahrzeug; Blättern oder Endzeit gibt es nicht.
   Antworten werden 60 Sekunden zwischengespeichert. Rückmelde-IDs werden als Text
   verglichen (Divera liefert sie teils als Zahl, teils als Text).
 - Bei Fehlern und Übernahmen speichert das Protokoll die Rohantwort von Divera (30 Tage), damit sich

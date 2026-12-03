@@ -379,7 +379,7 @@ final class Reports
                     $entry['divera_id'] = (int) $diveraId;
                 }
                 $entry['fields'] = self::cleanFields($personFields, (array) ($p['fields'] ?? []));
-                $entry += self::cleanPersonTimes($p);
+                $entry += self::cleanTimes($p);
                 $report['personnel'][] = $entry;
             }
         }
@@ -408,7 +408,7 @@ final class Reports
                     'label' => $found['label'],
                     'source' => $found['source'] ?? 'local',
                     'fields' => self::cleanFields($vehicleFields, (array) ($v['fields'] ?? [])),
-                ];
+                ] + self::cleanTimes($v);
             }
         }
 
@@ -440,8 +440,8 @@ final class Reports
         return $report;
     }
 
-    /** Abweichende Zeit einer Person: nur exakt `YYYY-MM-DDTHH:MM`; auch Werte gleich Beginn/Ende bleiben erhalten. */
-    public static function cleanPersonTimes(array $p): array
+    /** Abweichende Zeit einer Person oder eines Fahrzeugs: nur exakt `YYYY-MM-DDTHH:MM`; auch Werte gleich Beginn/Ende bleiben erhalten. */
+    public static function cleanTimes(array $p): array
     {
         $out = [];
         foreach (['from', 'to'] as $k) {
@@ -458,8 +458,11 @@ final class Reports
         return $out;
     }
 
-    /** Fehlertext, wenn die abweichende Zeit nicht passt (fehlende Angabe = Beginn/Ende des Berichts). */
-    public static function personTimeIssue(array $p, ?string $start, ?string $end): ?string
+    /**
+     * Fehlertext, wenn die abweichende Zeit nicht passt (fehlende Angabe = Beginn/Ende des Berichts).
+     * $labels: Bezeichnung von from/to, bei Fahrzeugen „Ausgerückt“/„Eingerückt“.
+     */
+    public static function timeIssue(array $p, ?string $start, ?string $end, string $name, array $labels = ['Gekommen', 'Gegangen']): ?string
     {
         if (!isset($p['from']) && !isset($p['to'])) {
             return null;
@@ -468,16 +471,16 @@ final class Reports
         $to = $p['to'] ?? $end;
         // gleiches Format → Textvergleich genügt
         if (($start && $from < $start) || ($end && ($from > $end || ($to && $to > $end))) || ($start && $to && $to < $start)) {
-            return 'Abweichende Zeit bei ' . $p['name'] . ' liegt außerhalb von Beginn und Ende';
+            return 'Abweichende Zeit bei ' . $name . ' liegt außerhalb von Beginn und Ende';
         }
         if ($from && $to && $from >= $to) {
-            return 'Abweichende Zeit bei ' . $p['name'] . ': „Gekommen“ muss vor „Gegangen“ liegen';
+            return 'Abweichende Zeit bei ' . $name . ': „' . $labels[0] . '“ muss vor „' . $labels[1] . '“ liegen';
         }
         return null;
     }
 
     /** Anzeige der abweichenden Zeit, z. B. „18:30–23:10“ oder „03.11. 22:00–04.11. 01:30“; '' ohne Angabe. */
-    public static function personTimeText(array $p, ?string $start, ?string $end): string
+    public static function timeText(array $p, ?string $start, ?string $end): string
     {
         if (!isset($p['from']) && !isset($p['to'])) {
             return '';
@@ -648,8 +651,14 @@ final class Reports
             }
         }
         foreach ($r['personnel'] as $p) {
-            if (($issue = self::personTimeIssue($p, $r['start'] ?? null, $r['end'] ?? null)) !== null) {
+            if (($issue = self::timeIssue($p, $r['start'] ?? null, $r['end'] ?? null, $p['name'])) !== null) {
                 $missing['ptime'] = $issue;
+                break;
+            }
+        }
+        foreach ($r['vehicles'] ?? [] as $v) {
+            if (($issue = self::timeIssue($v, $r['start'] ?? null, $r['end'] ?? null, $v['label'], ['Ausgerückt', 'Eingerückt'])) !== null) {
+                $missing['vtime'] = $issue;
                 break;
             }
         }

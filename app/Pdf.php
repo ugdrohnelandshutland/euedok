@@ -209,7 +209,7 @@ final class Pdf
                     return '<td class="nr"></td><td></td>' . str_repeat('<td></td>', count($pf));
                 }
                 // abweichende Zeit nur, wenn gespeichert (auch bei ausgeschaltetem Modul)
-                $time = Reports::personTimeText($p, $r['start'], $r['end']);
+                $time = Reports::timeText($p, $r['start'], $r['end']);
                 $c = '<td class="nr">' . $nr . '</td><td>' . $h($p['name']) . ($time !== '' ? '<br><span class="pt">' . $h($time) . '</span>' : '') . '</td>';
                 foreach ($pf as $fid => $d) {
                     $v = $p['fields'][$fid] ?? null;
@@ -256,7 +256,8 @@ final class Pdf
             foreach ($r['vehicles'] as $v) {
                 $full = MasterData::findVehicle($v['id']);
                 $call = trim((string) ($full['radio_call_sign'] ?? ''));
-                $ve .= '<tr><td>' . $h($v['label']) . '</td><td>' . ($call !== '' ? $h($call) : '–') . '</td>';
+                $time = Reports::timeText($v, $r['start'], $r['end']); // nur wenn gespeichert, wie beim Personal
+                $ve .= '<tr><td>' . $h($v['label']) . ($time !== '' ? '<br><span class="pt">' . $h($time) . '</span>' : '') . '</td><td>' . ($call !== '' ? $h($call) : '–') . '</td>';
                 foreach ($vf as $fid => $d) {
                     $val = $v['fields'][$fid] ?? null;
                     $ve .= '<td class="n">' . ($val === null || $val === '' ? '–' : $h(is_float($val) ? number_format($val, 1, ',', '.') : (string) $val)) . '</td>';

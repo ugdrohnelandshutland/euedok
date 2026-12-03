@@ -30,12 +30,9 @@
   function fmtDt(iso) { if (!iso) return ''; var d = new Date(iso); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   function isReq(f) { return cfg.required.indexOf(f) > -1; }
   // abweichende Zeit (from/to) nur übernehmen, wenn gesetzt – sonst keine leeren Schlüssel
-  function pEntry(p) {
-    var o = { id: p.id, name: p.name, divera_id: p.divera_id, fields: p.fields || {} };
-    if (p.from) o.from = p.from;
-    if (p.to) o.to = p.to;
-    return o;
-  }
+  function withTimes(o, x) { if (x.from) o.from = x.from; if (x.to) o.to = x.to; return o; }
+  function pEntry(p) { return withTimes({ id: p.id, name: p.name, divera_id: p.divera_id, fields: p.fields || {} }, p); }
+  function vEntry(v) { return withTimes({ id: v.id, label: v.label, source: v.source, fields: v.fields || {} }, v); }
 
   /* ---------- Zustand ---------- */
   var data = {
@@ -44,7 +41,7 @@
     equipment: (R.equipment || []).map(function (q) { return q.id; }),
     personnel: (R.personnel || []).map(pEntry),
     lead: R.lead,
-    vehicles: (R.vehicles || []).map(function (v) { return { id: v.id, label: v.label, source: v.source, fields: v.fields || {} }; }),
+    vehicles: (R.vehicles || []).map(vEntry),
     custom_fields: R.custom_fields && !Array.isArray(R.custom_fields) ? R.custom_fields : {},
     created_by: R.created_by ? R.created_by.id : null,
     attachments: (R.attachments || []).map(function (a) { return { file: a.file, caption: a.caption || '' }; })
@@ -202,7 +199,7 @@
   });
   duration();
   // Beginn/Ende geändert → Hinweis an Personen, deren abweichende Zeit nicht mehr passt
-  function rangeChanged() { duration(); if (data.personnel.some(hasTime)) renderPeople(); }
+  function rangeChanged() { duration(); if (data.personnel.some(hasTime)) renderPeople(); if (data.vehicles.some(hasTime)) renderVehicles(); }
 
   var dl = $('subjects');
   (cfg.subjects || []).forEach(function (s) { var o = document.createElement('option'); o.value = s; dl.appendChild(o); });
@@ -426,7 +423,7 @@
     $('people-list').innerHTML = data.personnel.map(function (p) {
       var f = cfg.fields.person.map(function (d) { return fieldControl(d, p.fields[d.id], 'person', p.id); }).join('');
       return '<div class="card pc"' + (timeIssue(p) ? ' data-req="ptime"' : '') + '><div class="hd"><div class="av2">' + esc(initials(p.name)) + '</div><b>' + personLabel(p) + (p.guest ? ' <span class="src">Gast</span>' : '') + '</b>' +
-        (timeBtnOn(p) ? timeBtn(p) : '') + '<button type="button" class="x" data-person-remove="' + esc(p.id) + '" aria-label="' + esc(p.name) + ' entfernen">' + ic('x') + '</button></div>' + (timeMark(p) || (anyTime ? '<div class="ptq">ganze Zeit</div>' : '')) + f + '</div>';
+        (timeBtnOn(p, 'p') ? timeBtn(p, 'p', p.name) : '') + '<button type="button" class="x" data-person-remove="' + esc(p.id) + '" aria-label="' + esc(p.name) + ' entfernen">' + ic('x') + '</button></div>' + (timeMark(p, 'p') || (anyTime ? '<div class="ptq">ganze Zeit</div>' : '')) + f + '</div>';
     }).join('');
     renderLead();
     sums();
@@ -438,7 +435,7 @@
   if ($('people-chips')) {
     $('people-chips').addEventListener('click', function (ev) {
       var t = ev.target.closest('[data-ptime]');
-      if (t) { timeDialog(t.getAttribute('data-ptime')); return; }
+      if (t) { timeDialog('p', t.getAttribute('data-ptime')); return; }
       if (ev.target.closest('[data-people-all]')) { showAll = true; renderPeople(); return; }
       var b = ev.target.closest('[data-person]');
       if (!b) return;
@@ -447,7 +444,7 @@
     });
     $('people-list').addEventListener('click', function (ev) {
       var t = ev.target.closest('[data-ptime]');
-      if (t) { timeDialog(t.getAttribute('data-ptime')); return; }
+      if (t) { timeDialog('p', t.getAttribute('data-ptime')); return; }
       var b = ev.target.closest('[data-person-remove]');
       if (!b) return;
       togglePerson(b.getAttribute('data-person-remove'), false);
@@ -469,13 +466,14 @@
     }
   }
 
-  /* Abweichende Zeit pro Person: Eingabe nur Uhrzeit, Datum wird in [Beginn, Ende] gesucht.
+  /* Abweichende Zeit pro Person bzw. Fahrzeug (kind 'p' / 'v'): Eingabe nur Uhrzeit, Datum wird in [Beginn, Ende] gesucht.
      Ohne Ende (läuft noch) gilt Beginn + 1 Tag. Passt die Uhrzeit auf mehrere Tage oder dauert der
      Bericht über 24 h, erscheint zusätzlich eine Tagesauswahl. */
   var WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+  var TL = { p: ['Gekommen', 'Gegangen'], v: ['Ausgerückt', 'Eingerückt'] };
   function hasTime(p) { return !!(p.from || p.to); }
-  function timeBtnOn(p) { return !!cfg.modules.person_times || hasTime(p); }
-  function timeBtn(p) { return '<button type="button" class="ptb' + (hasTime(p) ? ' on' : '') + '" data-ptime="' + esc(p.id) + '" aria-label="Abweichende Zeit für ' + esc(p.name) + '" title="Abweichende Zeit">' + ic('clock') + 'Zeit</button>'; }
+  function timeBtnOn(p, kind) { return !!cfg.modules[kind === 'v' ? 'vehicle_times' : 'person_times'] || hasTime(p); }
+  function timeBtn(p, kind, name) { return '<button type="button" class="ptb' + (hasTime(p) ? ' on' : '') + '" data-' + kind + 'time="' + esc(p.id) + '" aria-label="Abweichende Zeit für ' + esc(name) + '" title="Abweichende Zeit">' + ic('clock') + 'Zeit</button>'; }
   function addDay(iso) { var d = new Date(iso); d.setDate(d.getDate() + 1); return localIso(d); }
   function timeRange() { return data.start ? { s: data.start, e: data.end || addDay(data.start) } : null; }
   function rangeDays(s, e) {
@@ -486,24 +484,25 @@
   function timeCandidates(hm, s, e) { return rangeDays(s, e).map(function (d) { return d + 'T' + hm; }).filter(function (v) { return v >= s && v <= e; }); }
   function needDaySelect(hm, s, e) { return new Date(e) - new Date(s) > 864e5 || (!!hm && timeCandidates(hm, s, e).length > 1); }
   function dayLabel(d) { var x = new Date(d + 'T12:00'); return WD[x.getDay()] + ' ' + d.slice(8, 10) + '.' + d.slice(5, 7) + '.'; }
-  // gleiche Prüfung wie Reports::personTimeIssue (Textvergleich, gleiches Format)
-  function timeIssue(p) {
+  // gleiche Prüfung wie Reports::timeIssue (Textvergleich, gleiches Format)
+  function timeIssue(p, kind) {
     if (!hasTime(p)) return '';
-    var s = data.start, e = data.end, f = p.from || s, t = p.to || e;
+    var s = data.start, e = data.end, f = p.from || s, t = p.to || e, lb = TL[kind === 'v' ? 'v' : 'p'];
     if ((s && f < s) || (e && (f > e || (t && t > e))) || (s && t && t < s)) return 'außerhalb von Beginn/Ende';
-    if (f && t && f >= t) return '„Gekommen“ nach „Gegangen“';
+    if (f && t && f >= t) return '„' + lb[0] + '“ nach „' + lb[1] + '“';
     return '';
   }
+  function vTimeIssue(v) { return timeIssue(v, 'v'); }
   function timeShort(v) {
     var day = (data.start || '').slice(0, 10);
     return (v.slice(0, 10) !== day ? v.slice(8, 10) + '.' + v.slice(5, 7) + '. ' : '') + v.slice(11, 16);
   }
-  function timeMark(p) {
+  function timeMark(p, kind) {
     if (!hasTime(p)) return '';
     var f = timeShort;
     var txt = p.from && p.to ? 'ab ' + f(p.from) + ' – bis ' + f(p.to) : (p.from ? 'ab ' + f(p.from) : 'bis ' + f(p.to));
-    var bad = timeIssue(p);
-    return '<button type="button" class="ptm' + (bad ? ' bad' : '') + '" data-ptime="' + esc(p.id) + '">' + ic(bad ? 'alert' : 'clock') + '<span>' + esc(txt) + (bad ? ' · ' + esc(bad) : '') + '</span></button>';
+    var bad = timeIssue(p, kind);
+    return '<button type="button" class="ptm' + (bad ? ' bad' : '') + '" data-' + kind + 'time="' + esc(p.id) + '">' + ic(bad ? 'alert' : 'clock') + '<span>' + esc(txt) + (bad ? ' · ' + esc(bad) : '') + '</span></button>';
   }
   window.EUEDOK.personTime = { candidates: timeCandidates, needDaySelect: needDaySelect, days: rangeDays }; // für Tests
 
@@ -634,17 +633,17 @@
     });
   }
 
-  function timeDialog(id) {
-    var p = null;
-    data.personnel.forEach(function (x) { if (x.id === id) p = x; });
+  function timeDialog(kind, id) {
+    var p = null, lb = TL[kind];
+    (kind === 'v' ? data.vehicles : data.personnel).forEach(function (x) { if (x.id === id) p = x; });
     if (!p) return;
     var rg = timeRange();
     if (!rg) { toast('Bitte zuerst den Beginn eintragen.', 'warn'); return; }
     var days = rangeDays(rg.s, rg.e);
     var row = function (k, label) { return timeRowHtml(k, label, p[k] || '', days); };
     var d = dialog('<h2>' + ic('clock') + 'Abweichende Zeit</h2>' +
-      '<p class="muted small"><b>' + personLabel(p) + '</b> · Bericht ' + esc(fmtDt(data.start)) + ' – ' + (data.end ? esc(fmtDt(data.end)) : 'läuft noch') + '. Leer lassen = Beginn bzw. Ende des Berichts.</p>' +
-      row('from', 'Gekommen') + row('to', 'Gegangen') +
+      '<p class="muted small"><b>' + (kind === 'v' ? esc(p.label) : personLabel(p)) + '</b> · Bericht ' + esc(fmtDt(data.start)) + ' – ' + (data.end ? esc(fmtDt(data.end)) : 'läuft noch') + '. Leer lassen = Beginn bzw. Ende des Berichts.</p>' +
+      row('from', lb[0]) + row('to', lb[1]) +
       '<div class="msg warn" data-err hidden>' + ic('alert') + '<span></span></div>' +
       '<div class="acts"><button type="button" class="btn pri" data-act="ok">' + ic('check') + 'OK</button>' +
       '<button type="button" class="btn" data-act="reset">Zurücksetzen</button><button type="button" class="btn" data-act="cancel">Abbrechen</button></div>');
@@ -656,10 +655,10 @@
       var act = a.getAttribute('data-act');
       if (act === 'cancel') { d.close(); return; }
       if (act === 'ok') {
-        var f = read('from', 'Gekommen'), t = read('to', 'Gegangen');
+        var f = read('from', lb[0]), t = read('to', lb[1]);
         var err = f.err || t.err;
         var fe = f.v || data.start, te = t.v || data.end;
-        if (!err && fe && te && fe >= te) err = '„Gekommen“ muss vor „Gegangen“ liegen.';
+        if (!err && fe && te && fe >= te) err = '„' + lb[0] + '“ muss vor „' + lb[1] + '“ liegen.';
         if (err) { var box = q('[data-err]'); box.querySelector('span').textContent = err; box.hidden = false; return; }
         if (f.v) p.from = f.v; else delete p.from;
         if (t.v) p.to = t.v; else delete p.to;
@@ -668,7 +667,7 @@
         delete p.to;
       }
       d.close();
-      renderPeople();
+      if (kind === 'v') renderVehicles(); else renderPeople();
       changed();
     });
   }
@@ -772,12 +771,16 @@
     $('veh-src').innerHTML = vs.items.some(function (v) { return v.source === 'divera'; }) ? '<span class="src">Divera · ' + (vs.stale ? 'Stand ' + esc(fmtDt(vs.fetched_at)) : 'live') + '</span>' : '';
     var chosen = {};
     data.vehicles.forEach(function (v) { chosen[v.id] = v; });
+    var anyTime = !!cfg.modules.vehicle_times && data.vehicles.some(hasTime);
     box.innerHTML = vs.items.map(function (v) {
       var c = chosen[v.id];
       var sub = [v.source === 'divera' ? 'Divera' : 'eigenes Fahrzeug', v.radio_call_sign, v.license_plate].filter(Boolean).join(' · ');
       var f = c ? cfg.fields.vehicle.map(function (d) { return fieldControl(d, c.fields[d.id], 'vehicle', v.id); }).join('') : '';
-      return '<div class="veh' + (c ? ' on' : '') + '"><div class="top-row" data-veh="' + esc(v.id) + '" role="button" tabindex="0" aria-pressed="' + (c ? 'true' : 'false') + '"><span class="vck">' + ic('check') + '</span>' +
-        '<div class="nm"><b>' + esc(v.label) + '</b><span>' + esc(sub) + '</span></div></div>' + f + '</div>';
+      // Zeit-Knopf neben (nicht in) der Umschaltzeile, sonst schaltet ein Klick das Fahrzeug ab
+      var tb = c && timeBtnOn(c, 'v') ? timeBtn(c, 'v', v.label) : '';
+      var tm = c ? (timeMark(c, 'v') || (anyTime ? '<div class="ptq">ganze Zeit</div>' : '')) : '';
+      return '<div class="veh' + (c ? ' on' : '') + '"' + (c && vTimeIssue(c) ? ' data-req="vtime"' : '') + '><div class="vh"><div class="top-row" data-veh="' + esc(v.id) + '" role="button" tabindex="0" aria-pressed="' + (c ? 'true' : 'false') + '"><span class="vck">' + ic('check') + '</span>' +
+        '<div class="nm"><b>' + esc(v.label) + '</b><span>' + esc(sub) + '</span></div></div>' + tb + '</div>' + tm + f + '</div>';
     }).join('') || '<span class="hint">Keine Fahrzeuge hinterlegt.</span>';
     sums();
   }
@@ -795,12 +798,56 @@
       renderVehicles();
       changed();
     };
-    $('veh-list').addEventListener('click', function (ev) { var row = ev.target.closest('[data-veh]'); if (row) vehToggle(row); });
+    $('veh-list').addEventListener('click', function (ev) {
+      var t = ev.target.closest('[data-vtime]');
+      if (t) { timeDialog('v', t.getAttribute('data-vtime')); return; }
+      var row = ev.target.closest('[data-veh]'); if (row) vehToggle(row);
+    });
     $('veh-list').addEventListener('keydown', function (ev) {
       var row = ev.target.closest('[data-veh]');
       if (row && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); vehToggle(row); }
     });
+    if ($('veh-times')) $('veh-times').addEventListener('click', function () {
+      if (!data.start) { toast('Bitte zuerst den Beginn eintragen.', 'warn'); return; }
+      if (!data.vehicles.length) { toast('Bitte zuerst die Fahrzeuge auswählen.', 'warn'); return; }
+      if (!data.vehicles.some(hasTime)) { vehTimesFetch(); return; }
+      var d = dialog('<h2>' + ic('clock') + 'Zeiten aus Divera</h2><p>Vorhandene Aus- und Einrückzeiten werden mit den Statuswechseln aus Divera überschrieben.</p>' +
+        '<div class="acts"><button type="button" class="btn pri" data-act="ok">' + ic('check') + 'Überschreiben</button><button type="button" class="btn" data-act="cancel">Abbrechen</button></div>');
+      d.el.addEventListener('click', function (ev) {
+        var a = ev.target.closest('[data-act]');
+        if (!a) { if (ev.target === d.el) d.close(); return; }
+        d.close();
+        if (a.getAttribute('data-act') === 'ok') vehTimesFetch();
+      });
+    });
     if (cfg.lists.vehicles.stale) banner('vstale', 'warn', 'Divera nicht erreichbar – Fahrzeug-Stand vom ' + esc(fmtDt(cfg.lists.vehicles.fetched_at) || 'unbekannt') + '.');
+  }
+
+  // Aus-/Einrückzeiten aus dem Divera-Statusprotokoll (Status 3 / erster Status 2 danach); Hinweise je Fahrzeug im Dialog
+  function vehTimesFetch() {
+    var lock = window.EUEDOK.busy('Fahrzeugzeiten werden abgefragt …', 'Divera247 wird nach den Statuswechseln gefragt.', true);
+    api('divera_vehicle_times', { n: cfg.number, data: { start: data.start, end: data.end, vehicles: data.vehicles.map(function (v) { return { id: v.id, label: v.label }; }) } }).then(function (res) {
+      lock.close();
+      if (!res.ok) { toast(res.error || 'Divera nicht erreichbar.', 'err'); return; }
+      var set = 0, notes = [];
+      data.vehicles.forEach(function (v) {
+        var t = res.times[v.id];
+        if (!t) return;
+        if (t.from || t.to) {
+          delete v.from; delete v.to;
+          if (t.from) v.from = t.from;
+          if (t.to) v.to = t.to;
+          set++;
+        }
+        if (t.note) notes.push('<li><b>' + esc(v.label) + '</b> – ' + esc(t.note) + '</li>');
+      });
+      renderVehicles();
+      if (set) changed();
+      if (!notes.length) { toast(set === 1 ? 'Zeit für 1 Fahrzeug übernommen.' : 'Zeiten für ' + set + ' Fahrzeuge übernommen.', 'ok'); return; }
+      var d = dialog('<h2>' + ic('clock') + 'Zeiten aus Divera</h2><p>' + (set ? 'Übernommen für ' + set + ' von ' + data.vehicles.length + ' Fahrzeugen.' : 'Keine Zeiten übernommen.') + '</p><ul class="small">' + notes.join('') + '</ul>' +
+        '<div class="acts"><button type="button" class="btn pri" data-act="ok">OK</button></div>');
+      d.el.addEventListener('click', function (ev) { if (ev.target === d.el || ev.target.closest('[data-act]')) d.close(); });
+    });
   }
 
   /* ---------- Divera-Bezug ---------- */
@@ -867,7 +914,8 @@
     });
     document.querySelectorAll('.miss-field').forEach(function (el) {
       var k = el.getAttribute('data-req');
-      if (miss.indexOf(k) < 0) el.classList.remove('miss-field');
+      // ptime/vtime fehlen in missingList; diese Karten werden beim Korrigieren ohnehin neu aufgebaut
+      if (miss.indexOf(k) < 0 && k !== 'ptime' && k !== 'vtime') el.classList.remove('miss-field');
     });
     return miss;
   }
@@ -1063,7 +1111,7 @@
     });
     data.vehicles = (rep.vehicles || []).map(function (v) {
       if (!vehById[v.id]) { vehById[v.id] = { id: v.id, label: v.label, source: v.source }; cfg.lists.vehicles.items.push(vehById[v.id]); }
-      return { id: v.id, label: v.label, source: v.source, fields: v.fields || {} };
+      return vEntry(v);
     });
     duration(); renderAlert(); renderPeople(); renderVehicles(); renderDiveraRef(); progress();
     if (data.lead) changed(); // automatisch gesetzten Einheitsführer speichern
@@ -1165,14 +1213,15 @@
       var f = el.matches('input,textarea,select') ? el : el.querySelector('input,textarea,select');
       if (f) setTimeout(function () { f.focus({ preventScroll: true }); }, 300);
     }
-    var labels = miss.map(function (k) { return (srv && srv[k]) || cfg.required_labels[k] || (k === 'created_by' ? 'Erstellt durch' : k === 'ptime' ? 'passende abweichende Zeit' : k.replace(/^cf_/, '')); });
+    var labels = miss.map(function (k) { return (srv && srv[k]) || cfg.required_labels[k] || (k === 'created_by' ? 'Erstellt durch' : k === 'ptime' || k === 'vtime' ? 'passende abweichende Zeit' : k.replace(/^cf_/, '')); });
     toast('Es fehlt noch: ' + labels.join(', '), 'warn');
   }
 
   $('btn-close').addEventListener('click', function () {
     if (attachBusy > 0) { toast('Bitte kurz warten, Bilder werden noch hochgeladen.', 'warn'); return; }
     var miss = missingList();
-    if (data.personnel.some(timeIssue)) miss.push('ptime');
+    if (data.personnel.some(function (p) { return timeIssue(p); })) miss.push('ptime');
+    if (data.vehicles.some(vTimeIssue)) miss.push('vtime');
     if (miss.length) { markMissing(miss); return; }
     var d = dialog('<h2>' + ic('check') + (cfg.correction ? 'Korrektur abschließen?' : 'Bericht abschließen?') + '</h2>' +
       '<p>' + esc(cfg.type.title) + ' <b>' + esc(cfg.number) + '</b> wird als PDF und JSON gespeichert' + (cfg.correction ? ' und als Korrektur erneut versendet.' : ' und per Mail versendet.') + '</p>' +

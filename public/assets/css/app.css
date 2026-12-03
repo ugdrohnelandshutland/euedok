@@ -180,10 +180,10 @@ textarea.in{min-height:140px;resize:vertical;line-height:1.5;font-weight:500}
 .chip .pb.bad{background:var(--fault);color:#fff}
 .ptb{min-height:44px;padding:0 12px;border-radius:var(--r-s);border:1px solid var(--accent);background:none;color:var(--accent);display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:15px;cursor:pointer}
 .ptb.on{background:var(--fill);border-color:var(--fill);color:#fff}
-.pc .ptm{display:flex;align-items:center;gap:6px;min-height:44px;margin-top:2px;padding:0;border:0;background:none;color:var(--accent);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}
-.pc .ptm .i{width:16px;height:16px;flex:none}
-.pc .ptm.bad{color:var(--fault)}
-.pc .ptq{margin-top:2px;font-size:14px;font-weight:500;color:var(--muted)}
+.pc .ptm,.veh .ptm{display:flex;align-items:center;gap:6px;min-height:44px;margin-top:2px;padding:0;border:0;background:none;color:var(--accent);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+.pc .ptm .i,.veh .ptm .i{width:16px;height:16px;flex:none}
+.pc .ptm.bad,.veh .ptm.bad{color:var(--fault)}
+.pc .ptq,.veh .ptq{margin-top:2px;font-size:14px;font-weight:500;color:var(--muted)}
 .sec-btn{min-height:44px;padding:0 4px;border:0;background:none;color:var(--accent);display:inline-flex;align-items:center;gap:6px;font:inherit;font-weight:600;cursor:pointer}
 /* Personalwechsel-Dialog */
 .swap-cnt{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--quiet)}
@@ -399,6 +399,8 @@ body.report{background:var(--ground)}
 .veh{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line-strong);border-radius:var(--r-s);padding:10px 12px;cursor:pointer}
 .veh.on{border-color:var(--fill);box-shadow:0 0 0 1px var(--fill)}
 .veh .top-row{display:flex;align-items:center;gap:10px}
+.veh .vh{display:flex;align-items:center;gap:8px}
+.veh .vh .top-row{flex:1;min-width:0}
 .veh .nm{flex:1;line-height:1.25;min-width:0}
 .veh .nm b{font-size:15px;display:block}
 .veh .nm span{font-size:13px;color:var(--quiet)}

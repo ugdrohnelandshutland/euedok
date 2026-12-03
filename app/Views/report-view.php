@@ -71,7 +71,7 @@ $actions = [
       <div class="stack" style="gap:6px">
         <?php foreach ($r['personnel'] as $p): ?>
         <div class="row" style="align-items:center;gap:8px;flex-wrap:nowrap">
-          <span style="flex:1;min-width:0"><b><?= e($p['name']) ?></b><?= !empty($p['guest']) ? ' <span class="src">Gast</span>' : '' ?><?php if (($pt = \Euedok\Reports::personTimeText($p, $r['start'], $r['end'])) !== ''): ?> <span class="muted small"><?= e($pt) ?></span><?php endif; ?><?= $p['id'] === $r['lead'] ? ' <span class="src">Einheitsführer</span>' : '' ?></span>
+          <span style="flex:1;min-width:0"><b><?= e($p['name']) ?></b><?= !empty($p['guest']) ? ' <span class="src">Gast</span>' : '' ?><?php if (($pt = \Euedok\Reports::timeText($p, $r['start'], $r['end'])) !== ''): ?> <span class="muted small"><?= e($pt) ?></span><?php endif; ?><?= $p['id'] === $r['lead'] ? ' <span class="src">Einheitsführer</span>' : '' ?></span>
           <?php foreach ($p['fields'] ?? [] as $fid => $v): ?><span class="muted small" style="flex:none;min-width:0"><?= e(($defs[$fid]['label'] ?? $fid) . ': ' . $fv($defs[$fid] ?? [], $v)) ?></span><?php endforeach; ?>
         </div>
         <?php endforeach; ?>
@@ -98,7 +98,7 @@ $actions = [
     <?php endif; ?>
     <?php if (!empty($r['vehicles'])): ?>
     <section class="card"><h3><?= icon('truck') ?>Fahrzeuge</h3>
-      <?php foreach ($r['vehicles'] as $v): ?><div><b><?= e($v['label']) ?></b> <span class="muted small"><?php foreach ($v['fields'] ?? [] as $fid => $val): ?><?= e(($defs[$fid]['label'] ?? $fid) . ': ' . $fv($defs[$fid] ?? [], $val)) ?> <?php endforeach; ?></span></div><?php endforeach; ?>
+      <?php foreach ($r['vehicles'] as $v): ?><div><b><?= e($v['label']) ?></b><?php if (($vt = \Euedok\Reports::timeText($v, $r['start'], $r['end'])) !== ''): ?> <span class="muted small"><?= e($vt) ?></span><?php endif; ?> <span class="muted small"><?php foreach ($v['fields'] ?? [] as $fid => $val): ?><?= e(($defs[$fid]['label'] ?? $fid) . ': ' . $fv($defs[$fid] ?? [], $val)) ?> <?php endforeach; ?></span></div><?php endforeach; ?>
     </section>
     <?php endif; ?>
   </div>
@@ -109,7 +109,7 @@ $actions = [
     <div class="stack" style="gap:10px">
       <?php foreach (array_reverse($centries, true) as $i => $c): ?>
       <div class="row" style="align-items:center;gap:8px">
-        <span style="flex:1;min-width:200px"><b><?= e($c['name']) ?></b> <span class="bd <?= $c['success'] ? 'ok' : 'er' ?>"><?= $c['success'] ? 'versendet' : 'fehlgeschlagen' ?></span> <span class="muted small"><?= e(\Euedok\Reports::personTimeText($c, $c['from'], $c['to'])) ?></span><br>
+        <span style="flex:1;min-width:200px"><b><?= e($c['name']) ?></b> <span class="bd <?= $c['success'] ? 'ok' : 'er' ?>"><?= $c['success'] ? 'versendet' : 'fehlgeschlagen' ?></span> <span class="muted small"><?= e(\Euedok\Reports::timeText($c, $c['from'], $c['to'])) ?></span><br>
           <span class="muted small"><?= e(fmt_datetime($c['sent_at'])) ?> · <?= e($c['email']) ?><?= !empty($c['error']) ? ' – ' . e($c['error']) : '' ?></span></span>
         <?php // zwei gleich breite Spalten, auch ohne PDF, damit „Erneut senden“ in jeder Zeile an derselben Stelle steht ?>
         <span class="cf-acts">

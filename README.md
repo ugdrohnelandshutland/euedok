@@ -35,6 +35,8 @@ Alle Daten bleiben auf dem eigenen Server.
 - Berichtsformular für Handy, Tablet und PC, mit Tag- und Nachtansicht
 - Divera247: Alarme (Einsatz) bzw. Termine (Übung) übernehmen, Personal und Fahrzeuge live
 - Abweichende Zeiten pro Person („gekommen“, „gegangen“), auch über Mitternacht
+- Abweichende Zeiten pro Fahrzeug („ausgerückt“, „eingerückt“), auf Knopfdruck und bei der Alarm-Übernahme
+  aus den Divera-Statuswechseln (Status 3 = ausgerückt, erster Status 2 danach = eingerückt)
 - Eigene Formularfelder, z. B. Atemschutz-Minuten
 - QR-Schnellerfassung am Fahrzeug, optional mit PIN, ohne eigene Anmeldung
 

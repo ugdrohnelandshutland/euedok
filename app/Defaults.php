@@ -31,6 +31,7 @@ final class Defaults
                 'defects' => true,
                 'alert_source' => true,
                 'person_times' => true,
+                'vehicle_times' => true,
                 'attachments' => false,
             ],
             'required_fields' => ['type', 'start', 'end', 'location', 'subject', 'personnel', 'lead'],

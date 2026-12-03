@@ -44,7 +44,7 @@ $cc = Settings::get('confirmation')['cc'];
         $v = $values[$id] ?? null;
         $sel = !empty($v['sel']); // nichts vorausgewählt – meist brauchen nur wenige eine Bestätigung
         $key = 'p[' . e($id) . ']';
-        $pt = Reports::personTimeText(['from' => $p['from'], 'to' => $p['to']], $r['start'], $r['end']);
+        $pt = Reports::timeText(['from' => $p['from'], 'to' => $p['to']], $r['start'], $r['end']);
     ?>
     <section class="card stack" style="gap:10px">
       <label class="check"><input type="checkbox" name="<?= $key ?>[sel]" value="1"<?= $sel ? ' checked' : '' ?>><span><b><?= e($p['name']) ?></b><?= $p['from'] !== $r['start'] || $p['to'] !== $r['end'] ? ' <span class="muted small">abweichend ' . e($pt) . '</span>' : '' ?></span></label>
