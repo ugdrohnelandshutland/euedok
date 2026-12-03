@@ -83,7 +83,7 @@ $gearLabel = !empty($cfg['modules']['equipment']) ? 'Geräte' : 'Fahrzeuge';
     <?php endif; ?>
     <?php if (!empty($cfg['modules']['vehicles'])): ?>
     <div class="card fieldset" data-req="vehicles">
-      <h3><?= icon('truck') ?><span class="<?= $req('vehicles') ?>">Eingesetzte Fahrzeuge</span><span class="r cnt" id="veh-src"></span><?php if (!empty($cfg['divera']['lookup']) && !empty($cfg['modules']['vehicle_times'])): ?><span class="hbs"><button type="button" class="btn sm hb" id="veh-times" aria-label="Aus- und Einrückzeiten aus Divera holen" title="Aus- und Einrückzeiten aus Divera holen"><?= icon('cloud-down') ?></button></span><?php endif; ?></h3>
+      <h3><?= icon('truck') ?><span class="<?= $req('vehicles') ?>">Eingesetzte Fahrzeuge</span><span class="r cnt" id="veh-src"></span><?php if (!empty($cfg['divera']['lookup']) && !empty($cfg['modules']['vehicle_times']) && \Euedok\Divera::vehiclesFromDivera()): ?><span class="hbs"><button type="button" class="btn sm hb" id="veh-times" aria-label="Aus- und Einrückzeiten aus Divera holen" title="Aus- und Einrückzeiten aus Divera holen"><?= icon('cloud-down') ?></button></span><?php endif; ?></h3>
       <div class="stack" id="veh-list"></div>
     </div>
     <div id="veh-sums" class="stack"></div>

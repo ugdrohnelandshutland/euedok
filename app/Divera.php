@@ -337,21 +337,10 @@ final class Divera
     /** Status 3 so lange vor Beginn zählt noch (Uhren, Alarm minimal später angelegt). */
     private const STATUS_LEAD = 300;
 
-    /** Divera-ID eines Berichtsfahrzeugs: direkt bei Divera-Fahrzeugen, sonst über Bezeichnung/Funkrufname wie matchVehicle(). */
-    public static function vehicleId(array $v): ?int
+    /** Divera-ID eines Berichtsfahrzeugs (nur Fahrzeugliste aus Divera: Kennung `div-veh-<id>`), sonst null. */
+    public static function vehicleId(string $id): ?int
     {
-        if (preg_match('/^div-veh-(\d+)$/', (string) ($v['id'] ?? ''), $m)) {
-            return (int) $m[1];
-        }
-        $local = MasterData::findVehicle((string) ($v['id'] ?? ''));
-        $label = mb_strtolower((string) ($local['label'] ?? $v['label'] ?? ''));
-        $call = trim((string) ($local['radio_call_sign'] ?? ''));
-        foreach (self::vehicles()['items'] ?? [] as $d) {
-            if (($label !== '' && mb_strtolower($d['label']) === $label) || ($call !== '' && $call === $d['radio_call_sign'])) {
-                return (int) $d['divera_id'];
-            }
-        }
-        return null;
+        return preg_match('/^div-veh-(\d+)$/', $id, $m) ? (int) $m[1] : null;
     }
 
     /**
@@ -604,7 +593,7 @@ final class Divera
         // Aus-/Einrückzeiten der alarmierten Fahrzeuge; fehlt etwas, bleibt das Fahrzeug ohne Zeit (Knopf im Formular holt später nach)
         $down = false; // nach dem ersten Fehler nicht jedes weitere Fahrzeug das Zeitlimit abwarten lassen
         foreach ($vehicles as $k => $v) {
-            if ($start && !$down && Settings::moduleOn('vehicle_times')) {
+            if ($start && !$down && Settings::moduleOn('vehicle_times') && self::vehiclesFromDivera()) {
                 try {
                     $t = self::vehicleTimes($v['_divera'], date('Y-m-d\TH:i', $start), null);
                     $vehicles[$k] += array_filter(['from' => $t['from'], 'to' => $t['to']]);

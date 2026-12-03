@@ -826,7 +826,7 @@
   // Aus-/Einrückzeiten aus dem Divera-Statusprotokoll (Status 3 / erster Status 2 danach); Hinweise je Fahrzeug im Dialog
   function vehTimesFetch() {
     var lock = window.EUEDOK.busy('Fahrzeugzeiten werden abgefragt …', 'Divera247 wird nach den Statuswechseln gefragt.', true);
-    api('divera_vehicle_times', { n: cfg.number, data: { start: data.start, end: data.end, vehicles: data.vehicles.map(function (v) { return { id: v.id, label: v.label }; }) } }).then(function (res) {
+    api('divera_vehicle_times', { n: cfg.number, data: { start: data.start, end: data.end, vehicles: data.vehicles.map(function (v) { return { id: v.id }; }) } }).then(function (res) {
       lock.close();
       if (!res.ok) { toast(res.error || 'Divera nicht erreichbar.', 'err'); return; }
       var set = 0, notes = [];

@@ -115,8 +115,8 @@ switch ($action) {
 
     case 'divera_vehicle_times':
         // nur lesen: Zeiten gehen an das Formular zurück, gespeichert wird wie jede andere Eingabe
-        if (Divera::lookupAllowed($meta['type'], (bool) $qr) === null || !\Euedok\Settings::moduleOn('vehicles')) {
-            json_out(['ok' => false, 'error' => 'Divera ist für diese Berichtsart nicht eingeschaltet.'], 400);
+        if (Divera::lookupAllowed($meta['type'], (bool) $qr) === null || !\Euedok\Settings::moduleOn('vehicles') || !Divera::vehiclesFromDivera()) {
+            json_out(['ok' => false, 'error' => 'Fahrzeugzeiten aus Divera gibt es nur mit der Fahrzeugliste aus Divera.'], 400);
         }
         $range = Reports::cleanTimes(['from' => $data['start'] ?? null, 'to' => $data['end'] ?? null]); // gleiche Formatprüfung wie beim Speichern
         if (!isset($range['from'])) {
@@ -133,7 +133,7 @@ switch ($action) {
                 continue;
             }
             try {
-                $did = Divera::vehicleId(['id' => $v['id'], 'label' => is_string($v['label'] ?? null) ? $v['label'] : '']);
+                $did = Divera::vehicleId($v['id']);
                 $times[$v['id']] = $did === null ? ['from' => null, 'to' => null, 'note' => 'nicht in Divera'] : Divera::vehicleTimes($did, $range['from'], $range['to'] ?? null);
             } catch (\Throwable $e) {
                 $down = true;
