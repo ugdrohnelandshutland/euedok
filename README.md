@@ -37,7 +37,8 @@ Alle Daten bleiben auf dem eigenen Server.
 - Abweichende Zeiten pro Person („gekommen“, „gegangen“), auch über Mitternacht
 - Abweichende Zeiten pro Fahrzeug („ausgerückt“, „eingerückt“), auf Knopfdruck und bei der Alarm-Übernahme
   aus den Divera-Statuswechseln (Status 3 = ausgerückt, erster Status 2 danach = eingerückt),
-  wenn die Fahrzeugliste aus Divera kommt
+  wenn die Fahrzeugliste aus Divera kommt; nicht alarmierte, aber mitgefahrene Fahrzeuge werden bei der
+  Alarm-Übernahme ergänzt
 - Eigene Formularfelder, z. B. Atemschutz-Minuten
 - QR-Schnellerfassung am Fahrzeug, optional mit PIN, ohne eigene Anmeldung
 

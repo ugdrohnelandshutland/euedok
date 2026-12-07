@@ -183,6 +183,7 @@ textarea.in{min-height:140px;resize:vertical;line-height:1.5;font-weight:500}
 .pc .ptm,.veh .ptm{display:flex;align-items:center;gap:6px;min-height:44px;margin-top:2px;padding:0;border:0;background:none;color:var(--accent);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}
 .pc .ptm .i,.veh .ptm .i{width:16px;height:16px;flex:none}
 .pc .ptm.bad,.veh .ptm.bad{color:var(--fault)}
+.veh .ptm{min-height:0} /* gleich hoch wie „ganze Zeit“; Tippziel bleibt der Zeit-Knopf rechts */
 .pc .ptq,.veh .ptq{margin-top:2px;font-size:14px;font-weight:500;color:var(--muted)}
 .sec-btn{min-height:44px;padding:0 4px;border:0;background:none;color:var(--accent);display:inline-flex;align-items:center;gap:6px;font:inherit;font-weight:600;cursor:pointer}
 /* Personalwechsel-Dialog */
@@ -384,6 +385,7 @@ body.report{background:var(--ground)}
 .stp .v{width:70px;height:44px;border-radius:var(--r-s);border:1px solid var(--line-strong);background:var(--input);text-align:center;font-weight:600;font-size:17px;color:var(--text)}
 .stp .v:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .stp .unit{font-size:13px;color:var(--quiet);font-weight:600;min-width:26px}
+@media (max-width:400px){.stp .b{width:40px;height:40px}.stp .v{width:52px;height:40px}} /* Platz für die Bezeichnung am Handy */
 /* Einheitsführer-Zeile (automatisch gesetzt, „Ändern“ öffnet Auswahl) */
 .lead-line{display:flex;align-items:center;gap:12px;padding:12px 14px}
 .lead-line .lead-star{width:24px;height:24px;color:#d79a00;fill:#f2b01e}
@@ -398,6 +400,9 @@ body.report{background:var(--ground)}
 .sum svg.i{color:var(--sum-accent);width:22px;height:22px}
 .veh{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line-strong);border-radius:var(--r-s);padding:10px 12px;cursor:pointer}
 .veh.on{border-color:var(--fill);box-shadow:0 0 0 1px var(--fill)}
+.veh.on.auto{background:var(--nosig-soft)}
+.veh .vtl{display:flex;align-items:center;flex-wrap:wrap;column-gap:6px}
+.veh .vauto{font-size:14px;font-weight:600;color:var(--nosig-text)}
 .veh .top-row{display:flex;align-items:center;gap:10px}
 .veh .vh{display:flex;align-items:center;gap:8px}
 .veh .vh .top-row{flex:1;min-width:0}

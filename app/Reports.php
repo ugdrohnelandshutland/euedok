@@ -408,7 +408,9 @@ final class Reports
                     'label' => $found['label'],
                     'source' => $found['source'] ?? 'local',
                     'fields' => self::cleanFields($vehicleFields, (array) ($v['fields'] ?? [])),
-                ] + self::cleanTimes($v);
+                ] + self::cleanTimes($v)
+                    // Merker „lt. Divera-Status ergänzt“ setzt nur der Import; abwählen/neu anhaken entfernt ihn
+                    + (!empty($knownV[$found['id']]['status_added']) && !empty($v['status_added']) ? ['status_added' => true] : []);
             }
         }
 
@@ -566,11 +568,15 @@ final class Reports
                     $ids[] = $p['id'];
                 }
             }
+            $statusAdded = [];
             if (Settings::moduleOn('vehicles')) {
                 $vids = array_column($report['vehicles'] ?? [], 'id');
                 foreach ($import['vehicles'] as $v) {
                     if (!in_array($v['id'], $vids, true)) {
                         $report['vehicles'][] = $v + ['fields' => self::emptyFields('vehicle')];
+                        if (in_array($v['id'], $import['status_added'] ?? [], true)) {
+                            $statusAdded[] = $v['label'];
+                        }
                     }
                 }
             }
@@ -580,7 +586,7 @@ final class Reports
             self::persist(self::jsonPath($meta), $report);
             $newRev = (int) $meta['rev'] + 1;
             self::updateIndex($number, ['rev' => $newRev] + self::summary($report));
-            return ['ok' => true, 'rev' => $newRev, 'report' => $report];
+            return ['ok' => true, 'rev' => $newRev, 'report' => $report, 'status_added' => $statusAdded];
         });
     }
 

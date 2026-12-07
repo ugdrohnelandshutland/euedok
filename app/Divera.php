@@ -346,54 +346,66 @@ final class Divera
     /**
      * Aus-/Einrückzeit aus dem Divera-Statusprotokoll. Der Endpunkt ist nicht dokumentiert (Divera nutzt ihn im
      * eigenen Dashboard): `id` filtert auf ein Fahrzeug, `ts` liefert nur Einträge ab diesem Zeitpunkt, höchstens `limit` (5).
-     * @return array{from: ?string, to: ?string, note: ?string}
+     * $until: Unix-Zeit des nächsten Alarms – Statuswechsel ab dann gehören nicht mehr zu diesem Einsatz.
+     * @return array{from: ?string, to: ?string, note: ?string, involved: bool}
      */
-    public static function vehicleTimes(int $diveraId, string $start, ?string $end): array
+    public static function vehicleTimes(int $diveraId, string $start, ?string $end, ?int $until = null): array
     {
         $since = (int) strtotime($start) - self::STATUS_LEAD;
         $data = self::request('/api/v2/using-vehicles/get-status-log?id=' . $diveraId . '&ts=' . $since, null, true)['data'] ?? [];
         $items = is_array($data['items'] ?? null) ? $data['items'] : [];
         $limit = (int) ($data['limit'] ?? 0);
-        return self::timesFromStatusLog($items, $start, $end, $limit > 0 && count($items) >= $limit);
+        return self::timesFromStatusLog($items, $start, $end, $limit > 0 && count($items) >= $limit, $until);
     }
 
     /**
-     * Erster Status 3 ab Beginn = ausgerückt, erster Status 2 danach = eingerückt (ein späterer Status 3 ist der nächste Einsatz).
+     * Erster Status 3 oder 4 ab Beginn = Fahrzeug beteiligt (`involved`). Status 3 = ausgerückt; kommt zuerst Status 4
+     * (3 nicht gedrückt), bleibt „ausgerückt“ leer (= Beginn) – die Ankunft ist keine Ausrückzeit.
+     * Erster Status 2 danach = eingerückt (ein späterer Status 3 ist der nächste Einsatz).
      * Ausgerückt vor/bei Beginn bleibt leer (= Beginn); Zeiten nach dem Berichtsende werden nicht gesetzt, sondern gemeldet.
-     * $full: Divera hat so viele Einträge geliefert wie erlaubt – fehlt dann Status 3, wird das gemeldet
+     * $full: Divera hat so viele Einträge geliefert wie erlaubt – fehlt dann Status 3/4, wird das gemeldet
      * (sind beide Zeiten da, schützt der Abgleich mit dem Berichtsende vor einem späteren Einsatz).
-     * @return array{from: ?string, to: ?string, note: ?string}
+     * $until: Einträge ab diesem Zeitpunkt (nächster Alarm) werden ignoriert.
+     * @return array{from: ?string, to: ?string, note: ?string, involved: bool}
      */
-    public static function timesFromStatusLog(array $items, string $start, ?string $end, bool $full = false): array
+    public static function timesFromStatusLog(array $items, string $start, ?string $end, bool $full = false, ?int $until = null): array
     {
         $since = (int) strtotime($start) - self::STATUS_LEAD;
         $log = [];
         foreach ($items as $i) {
-            if (is_array($i) && is_numeric($i['ts'] ?? null) && is_numeric($i['status_id'] ?? null) && (int) $i['ts'] >= $since) {
+            if (is_array($i) && is_numeric($i['ts'] ?? null) && is_numeric($i['status_id'] ?? null) && (int) $i['ts'] >= $since
+                && ($until === null || (int) $i['ts'] < $until)) {
                 $log[] = [(int) $i['ts'], (int) $i['status_id']];
             }
         }
         sort($log); // Divera liefert neueste zuerst
-        $out = $in = null;
+        $seen = $out = $in = null;
         foreach ($log as [$ts, $status]) {
-            if ($out === null) {
-                $out = $status === 3 ? $ts : null;
+            if ($seen === null) {
+                if ($status === 3 || $status === 4) {
+                    $seen = $ts;
+                    $out = $status === 3 ? $ts : null;
+                }
             } elseif ($status === 2) {
                 $in = $ts;
                 break;
             }
         }
-        $res = ['from' => null, 'to' => null, 'note' => null];
-        if ($out === null) {
-            $res['note'] = $full ? 'Divera liefert für diesen Zeitraum keine vollständigen Daten mehr' : 'kein Ausrücken (Status 3) in Divera';
+        $res = ['from' => null, 'to' => null, 'note' => null, 'involved' => false];
+        if ($seen === null) {
+            $res['note'] = $full ? 'Divera liefert für diesen Zeitraum keine vollständigen Daten mehr' : 'kein Ausrücken (Status 3/4) in Divera';
             return $res;
         }
-        $from = date('Y-m-d\TH:i', $out);
-        if ($end && $from >= $end) {
+        if ($end && date('Y-m-d\TH:i', $seen) >= $end) {
             $res['note'] = 'Ausrücken liegt nach dem Berichtsende';
             return $res;
         }
-        $res['from'] = $from > $start ? $from : null;
+        $res['involved'] = true;
+        $from = $out === null ? null : date('Y-m-d\TH:i', $out);
+        $res['from'] = $from !== null && $from > $start ? $from : null;
+        if ($out === null) {
+            $res['note'] = 'kein Status 3, nur Status 4 – ausgerückt = Beginn';
+        }
         if ($in === null) {
             $res['note'] = 'noch nicht eingerückt (kein Status 2)';
         } elseif (($to = date('Y-m-d\TH:i', $in)) <= ($res['from'] ?? $start)) {
@@ -523,6 +535,42 @@ final class Divera
         return $list;
     }
 
+    /** Beginn des nächsten Alarms nach $start (Unix-Zeit) oder null. */
+    public static function nextAlarmStart(array $alarms, int $start): ?int
+    {
+        $next = null;
+        foreach ($alarms as $a) {
+            $t = is_array($a) ? self::ts($a['date'] ?? $a['ts_create'] ?? null) : null;
+            if ($t !== null && $t > $start && ($next === null || $t < $next)) {
+                $next = $t;
+            }
+        }
+        return $next;
+    }
+
+    /**
+     * Nicht alarmierte Divera-Fahrzeuge, deren Statusprotokoll abgefragt werden soll. Vorfilter `fmsstatus_ts` aus
+     * pull/all: letzter Statuswechsel vor Alarmbeginn → kann nicht mitgefahren sein (fehlt die Zeit, wird abgefragt).
+     * shortcut: höchstens 20 Abrufe pro Übernahme, reicht für eine Einheit; bei größeren Wachen Vorfilter verschärfen
+     */
+    public static function statusCandidates(array $data, array $alarmedIds, int $start): array
+    {
+        $raw = [];
+        foreach (self::items($data['cluster']['vehicle'] ?? []) as $rv) {
+            $raw[(string) $rv['id']] = $rv;
+        }
+        $out = [];
+        foreach (self::parseVehicles($data) as $dv) {
+            $lastChange = self::ts($raw[(string) $dv['divera_id']]['fmsstatus_ts'] ?? null);
+            // alarmiert (schon abgefragt), seit Alarmbeginn kein Wechsel oder Abruf-Grenze erreicht
+            if (in_array($dv['id'], $alarmedIds, true) || ($lastChange !== null && $lastChange < $start - self::STATUS_LEAD) || count($out) >= 20) {
+                continue;
+            }
+            $out[] = $dv;
+        }
+        return $out;
+    }
+
     /** Daten zur Übernahme in einen Bericht. */
     public static function importData(string $source, string $id): ?array
     {
@@ -591,11 +639,14 @@ final class Divera
             $end = self::ts($item['end'] ?? null);
         }
         // Aus-/Einrückzeiten der alarmierten Fahrzeuge; fehlt etwas, bleibt das Fahrzeug ohne Zeit (Knopf im Formular holt später nach)
+        $statusAdded = [];
+        $withTimes = $source === 'alarm' && $start && Settings::moduleOn('vehicles') && Settings::moduleOn('vehicle_times') && self::vehiclesFromDivera();
+        $until = $withTimes ? self::nextAlarmStart(self::alarms($data), $start) : null;
         $down = false; // nach dem ersten Fehler nicht jedes weitere Fahrzeug das Zeitlimit abwarten lassen
         foreach ($vehicles as $k => $v) {
-            if ($start && !$down && Settings::moduleOn('vehicle_times') && self::vehiclesFromDivera()) {
+            if ($withTimes && !$down) {
                 try {
-                    $t = self::vehicleTimes($v['_divera'], date('Y-m-d\TH:i', $start), null);
+                    $t = self::vehicleTimes($v['_divera'], date('Y-m-d\TH:i', $start), null, $until);
                     $vehicles[$k] += array_filter(['from' => $t['from'], 'to' => $t['to']]);
                 } catch (\Throwable $e) {
                     $down = true;
@@ -603,6 +654,21 @@ final class Divera
                 }
             }
             unset($vehicles[$k]['_divera']);
+        }
+        // Nicht alarmierte, aber mitgefahrene Fahrzeuge: Status 3/4 nach Alarmbeginn (und vor dem nächsten Alarm)
+        if ($withTimes && !$down) {
+            foreach (self::statusCandidates($data, array_column($vehicles, 'id'), $start) as $dv) {
+                try {
+                    $t = self::vehicleTimes($dv['divera_id'], date('Y-m-d\TH:i', $start), null, $until);
+                } catch (\Throwable $e) {
+                    Log::warning('divera', 'vehicle_times_failed', $e->getMessage(), ['vehicle' => $dv['label']]);
+                    break;
+                }
+                if ($t['involved']) {
+                    $vehicles[] = MasterData::matchVehicle($dv) + array_filter(['from' => $t['from'], 'to' => $t['to']]) + ['status_added' => true];
+                    $statusAdded[] = $dv['id'];
+                }
+            }
         }
         $typeKey = $source === 'alarm' ? 'incident' : 'exercise';
         $alertId = (string) (Settings::divera()['default_alert_source'][$typeKey] ?? '');
@@ -615,6 +681,7 @@ final class Divera
             'alert_source' => $alertId !== '' ? MasterData::alertSource($alertId) : null,
             'personnel' => array_values(array_filter($personnel)),
             'vehicles' => array_values(array_filter($vehicles)),
+            'status_added' => $statusAdded,
             'divera' => [
                 'type' => $source,
                 'id' => is_numeric($item['id']) ? (int) $item['id'] : (string) $item['id'],

@@ -32,7 +32,7 @@
   // abweichende Zeit (from/to) nur übernehmen, wenn gesetzt – sonst keine leeren Schlüssel
   function withTimes(o, x) { if (x.from) o.from = x.from; if (x.to) o.to = x.to; return o; }
   function pEntry(p) { return withTimes({ id: p.id, name: p.name, divera_id: p.divera_id, fields: p.fields || {} }, p); }
-  function vEntry(v) { return withTimes({ id: v.id, label: v.label, source: v.source, fields: v.fields || {} }, v); }
+  function vEntry(v) { var o = withTimes({ id: v.id, label: v.label, source: v.source, fields: v.fields || {} }, v); if (v.status_added) o.status_added = true; return o; }
 
   /* ---------- Zustand ---------- */
   var data = {
@@ -779,8 +779,8 @@
       // Zeit-Knopf neben (nicht in) der Umschaltzeile, sonst schaltet ein Klick das Fahrzeug ab
       var tb = c && timeBtnOn(c, 'v') ? timeBtn(c, 'v', v.label) : '';
       var tm = c ? (timeMark(c, 'v') || (anyTime ? '<div class="ptq">ganze Zeit</div>' : '')) : '';
-      return '<div class="veh' + (c ? ' on' : '') + '"' + (c && vTimeIssue(c) ? ' data-req="vtime"' : '') + '><div class="vh"><div class="top-row" data-veh="' + esc(v.id) + '" role="button" tabindex="0" aria-pressed="' + (c ? 'true' : 'false') + '"><span class="vck">' + ic('check') + '</span>' +
-        '<div class="nm"><b>' + esc(v.label) + '</b><span>' + esc(sub) + '</span></div></div>' + tb + '</div>' + tm + f + '</div>';
+      return '<div class="veh' + (c ? ' on' : '') + (c && c.status_added ? ' auto' : '') + '"' + (c && vTimeIssue(c) ? ' data-req="vtime"' : '') + '><div class="vh"><div class="top-row" data-veh="' + esc(v.id) + '" role="button" tabindex="0" aria-pressed="' + (c ? 'true' : 'false') + '"><span class="vck">' + ic('check') + '</span>' +
+        '<div class="nm"><b>' + esc(v.label) + '</b><span>' + esc(sub) + '</span></div></div>' + tb + '</div>' + (c && c.status_added ? '<div class="vtl">' + tm + '<span class="vauto">' + (tm ? '· ' : '') + 'lt. Divera Status</span></div>' : tm) + f + '</div>';
     }).join('') || '<span class="hint">Keine Fahrzeuge hinterlegt.</span>';
     sums();
   }
@@ -1095,7 +1095,7 @@
           d.close();
           if (!r.ok) { toast(r.error || 'Übernahme fehlgeschlagen', 'err'); return; }
           applyImport(r.report, r.rev);
-          toast('Aus Divera übernommen.', 'ok');
+          toast('Aus Divera übernommen.' + (r.status_added && r.status_added.length ? ' Laut Fahrzeugstatus ergänzt: ' + r.status_added.join(', ') + '.' : ''), 'ok');
         });
       });
     });
