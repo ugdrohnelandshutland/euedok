@@ -34,7 +34,7 @@ final class Analysis
     /** Sammelgruppe für Themen ohne Treffer */
     public const OTHER = 'Sonstiges';
 
-    public const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+    public const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
     private const PLURAL = ['incident' => 'Einsätze', 'exercise' => 'Übungen'];
 
     public static function formats(string $name): array

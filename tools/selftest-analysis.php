@@ -104,7 +104,7 @@ $cases = [
     'Fahrzeug: abweichende Dauer und Feld' => $veh['tables'][0]['foot'][0][$col($veh['tables'][0], 'Dauer')] === 150 && $veh['tables'][0]['foot'][0][$col($veh['tables'][0], 'Kilometer (km) Summe')] === 12.5,
     'Geräte' => $eq['tables'][0]['rows'][0]['c'] === ['Pumpe', 1, 1, 0, '2026-03-10'],
     'Jahresübersicht: Einsatzdauer und Personalstunden getrennt' => array_column($over['kpis'], 1, 0) === ['Berichte' => 3, 'Einsätze' => 1, 'Übungen' => 2, 'Einsatzdauer gesamt' => 420, 'Personalstunden gesamt' => 600],
-    'Monate Jan–Dez' => count($over['tables'][1]['rows']) === 12 && $over['tables'][1]['rows'][4]['c'][2] === 2,
+    'Monate Januar–Dezember, ausgeschrieben' => count($over['tables'][1]['rows']) === 12 && $over['tables'][1]['rows'][2]['c'][0] === 'März' && $over['tables'][1]['rows'][4]['c'][2] === 2,
     'Jahreswechsel zählt nach Beginn' => $last['tables'][0]['foot'][0][$col($last['tables'][0], 'Stunden')] === 120,
     'Zeitumstellung: 01:00–04:00 im März sind 2 h' => Analysis::minutes('2026-03-29T01:00', '2026-03-29T04:00') === 120,
     'Einzelnachweis' => count($single['tables'][0]['rows']) === 2 && $single['tables'][0]['foot'][0][5] === 300,

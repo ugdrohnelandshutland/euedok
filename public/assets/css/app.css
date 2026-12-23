@@ -654,6 +654,10 @@ table.atbl{width:100%;border-collapse:collapse;font-size:14px}
   .atbl tfoot td::before{color:var(--sum-text)}
 }
 /* Navigation mit vier Einträgen */
+@media (max-width:660px){ /* viele Balken: Monatsnamen hochkant, sonst überlappen sie */
+  .chart:has(li:nth-child(6)){height:215px}
+  .chart:has(li:nth-child(6)) li>span{writing-mode:vertical-rl;transform:rotate(180deg);height:66px;text-align:right;font-size:12px;text-rendering:geometricPrecision}
+}
 @media (min-width:761px) and (max-width:1000px){.nav{margin-left:0}.nav a{padding:0 9px}.nav a svg.i{display:none}.usr{max-width:90px}}
 @media (max-width:760px){.bn a{min-width:0;flex:1}}
 @media (max-width:420px){.bn a{font-size:11px}}

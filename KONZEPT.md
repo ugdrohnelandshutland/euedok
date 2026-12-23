@@ -295,7 +295,7 @@ filtern. Die Summenzeile zeigt die Gesamtminuten. Details pro Person stehen in A
 - Kennzahlen: Anzahl Berichte, Einsätze, Übungen, Einsatzdauer gesamt, Personalstunden gesamt
 - Tabelle nach Schlagwort-Gruppe (siehe unten): Anzahl, Einsatzdauer, Personalstunden, Ø Personen
   je Bericht
-- Tabelle nach Monat (Jan–Dez): Einsätze, Übungen, Einsatzdauer, Personalstunden.
+- Tabelle nach Monat (Januar–Dezember, ausgeschrieben): Einsätze, Übungen, Einsatzdauer, Personalstunden.
   Balkendiagramm nur am Bildschirm und im PDF
 - Summenzeile über alle Spalten
 
