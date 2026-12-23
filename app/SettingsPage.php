@@ -13,6 +13,7 @@ final class SettingsPage
         'modules' => ['Pflichtfelder & Module', 'check', 'Bericht'],
         'fields' => ['Zusatzfelder', 'sliders', 'Bericht'],
         'textblocks' => ['Textbausteine', 'file', 'Bericht'],
+        'analysis' => ['Auswertungen', 'chart', 'Bericht'],
         'personnel' => ['Personal', 'users', 'Stammdaten'],
         'equipment' => ['Geräte', 'box', 'Stammdaten'],
         'vehicles' => ['Fahrzeuge', 'truck', 'Stammdaten'],
@@ -62,6 +63,7 @@ final class SettingsPage
             'equipment' => self::saveList('equipment', 'label', [], 'Geräte'),
             'vehicles' => self::saveVehicles(),
             'textblocks' => self::saveTextBlocks(),
+            'analysis' => self::saveList('subject_groups', 'label', ['keywords'], 'Schlagwort-Gruppen'),
             'alerts' => self::saveList('alert_sources', 'label', [], 'Alarmierungsquellen'),
             'mail' => self::saveMail(),
             'confirmation' => self::saveConfirmation(),
@@ -265,7 +267,7 @@ final class SettingsPage
             }
             $item = ['id' => $id, $labelKey => $label];
             foreach ($extra as $x) {
-                $item[$x] = $isPerson ? $p[$x] : self::s($row, $x, 60);
+                $item[$x] = $isPerson ? $p[$x] : self::s($row, $x, $x === 'keywords' ? 500 : 60);
             }
             $item['active'] = !empty($row['active']);
             $list[] = $item;
@@ -562,6 +564,7 @@ final class SettingsPage
             $u['display_name'] = $display ?: $username;
             $u['person_id'] = self::s($row, 'person_id', 60) ?: null;
             $u['can_manage_settings'] = !empty($row['can_manage_settings']);
+            $u['can_view_analysis'] = !empty($row['can_view_analysis']);
             $u['active'] = !empty($row['active']);
             $mustChange = !empty($row['must_change_password']);
             if ($mustChange && empty($u['must_change_password'])) {
@@ -608,7 +611,7 @@ final class SettingsPage
         foreach (array_unique($revoke) as $rid) {
             Auth::revokeRememberTokens($rid);
         }
-        Settings::save('users', ['users' => $out, 'admins_require_tfa' => $adminsTfa], 'Zugänge: ' . implode(', ', array_map(static fn ($u) => $u['username'] . ($u['active'] ? '' : ' (inaktiv)') . ($u['can_manage_settings'] ? ' [Einstellungen]' : ''), $out)) . ($notes ? ' · ' . implode(', ', $notes) : ''));
+        Settings::save('users', ['users' => $out, 'admins_require_tfa' => $adminsTfa], 'Zugänge: ' . implode(', ', array_map(static fn ($u) => $u['username'] . ($u['active'] ? '' : ' (inaktiv)') . ($u['can_manage_settings'] ? ' [Einstellungen]' : '') . (!empty($u['can_view_analysis']) ? ' [Auswertungen]' : ''), $out)) . ($notes ? ' · ' . implode(', ', $notes) : ''));
         return 'Zugänge gespeichert.';
     }
 }

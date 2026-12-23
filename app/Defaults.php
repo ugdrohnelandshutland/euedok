@@ -43,8 +43,20 @@ final class Defaults
 
     public static function masterData(): array
     {
-        // text_blocks nur bei fehlendem Schlüssel gesät (Settings::merge): eine bewusst geleerte Liste bleibt leer
-        return ['personnel' => [], 'equipment' => [], 'vehicles' => [], 'alert_sources' => [], 'text_blocks' => self::textBlocks()];
+        // text_blocks und subject_groups nur bei fehlendem Schlüssel gesät (Settings::merge): eine bewusst geleerte Liste bleibt leer
+        return ['personnel' => [], 'equipment' => [], 'vehicles' => [], 'alert_sources' => [], 'text_blocks' => self::textBlocks(), 'subject_groups' => self::subjectGroups()];
+    }
+
+    /** Schlagwort-Gruppen der Auswertungen; keywords mit Komma getrennt, der erste Treffer von oben zählt */
+    public static function subjectGroups(): array
+    {
+        return [
+            // vor „Brand“, sonst zählt die Brandmeldeanlage dort
+            ['id' => 'bma', 'label' => 'BMA', 'keywords' => 'Brandmeldeanlage', 'active' => true],
+            ['id' => 'brand', 'label' => 'Brand', 'keywords' => 'Brand', 'active' => true],
+            ['id' => 'thl', 'label' => 'THL', 'keywords' => 'THL', 'active' => true],
+            ['id' => 'uebung', 'label' => 'Übung', 'keywords' => 'Übung', 'active' => true],
+        ];
     }
 
     /** Standard-Textbausteine für „Bericht / getroffene Maßnahmen“. */

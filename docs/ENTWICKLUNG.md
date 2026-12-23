@@ -21,6 +21,14 @@ landen dann in `data/mail-outbox/`.
 Der eingebaute PHP-Server liest keine `.htaccess`. Neue Adressen deshalb immer in
 `public/.htaccess` **und** `tools/dev-router.php` eintragen.
 
+## Auswertungen
+
+`app/Analysis.php` enthält die Datengrundlage (abgeschlossene Berichte, Filter, Stunden,
+Zahlenfelder) und die Liste `Analysis::LIST`. Eine neue Auswertung ist ein Eintrag in der Liste,
+eine gleichnamige Methode, die Tabellen liefert, und ein Fall in `tools/selftest-analysis.php`
+(`php tools/selftest-analysis.php`). Bildschirm, PDF (`Pdf::writeAnalysis`) und Excel
+(`app/Xlsx.php`), Recht und Filter gelten dann automatisch.
+
 ## Release veröffentlichen
 
 1. `EUEDOK_VERSION` in `app/bootstrap.php` setzen und committen.

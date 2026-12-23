@@ -47,6 +47,11 @@ Alle Daten bleiben auf dem eigenen Server.
 - Mailversand beim Abschließen, „Erneut senden“, ZIP-Export pro Jahr oder komplett
 - Einsatzbestätigungen per Mail, mit eigener PDF-Vorlage und mehreren Layouts
 
+**Auswerten** (eigenes Recht „Auswertungen“, Admins immer)
+- Jahresübersicht, Personal, Fahrzeuge, Geräte, Einzelnachweis je Person und Rohdaten
+- Filter nach Zeitraum und Art, Summen und Anzahl für jedes Zahlenfeld
+- Export als PDF und Excel (feste Werte, keine Formeln)
+
 **Verwalten und absichern**
 - Einstellungsseite für alles, Einrichtungsassistent, Änderungsprotokoll
 - Zugänge mit Admin-Rolle, eigenes Passwort ändern, optionale Zwei-Faktor-Anmeldung (TOTP)

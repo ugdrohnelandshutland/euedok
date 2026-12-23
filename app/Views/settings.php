@@ -1,8 +1,10 @@
 <?php
+use Euedok\Analysis;
 use Euedok\Auth;
 use Euedok\Confirmations;
 use Euedok\Divera;
 use Euedok\Log;
+use Euedok\MasterData;
 use Euedok\QrAccess;
 use Euedok\Reports;
 use Euedok\Settings;
@@ -25,13 +27,13 @@ $mvCell = '<div class="cell mv-cell"><span class="cl">Reihenfolge</span>' . $mv 
  * @param array<string,string> $cols Schlüssel → Überschrift (erste Spalte = Bezeichnung)
  */
 $listEditor = static function (string $name, array $items, array $cols, bool $sortable = false) use ($cell, $swCell, $mvCell): string {
-    $grid = 'grid-template-columns:' . implode(' ', array_fill(0, count($cols), 'minmax(0,1fr)')) . ' 64px 80px';
+    $grid = 'grid-template-columns:' . implode(' ', array_map(static fn ($k) => $k === 'keywords' ? 'minmax(0,2fr)' : 'minmax(0,1fr)', array_keys($cols))) . ' 64px 80px';
     $row = static function ($idx, array $it) use ($cols, $name, $cell, $swCell, $mvCell, $grid): string {
         $h = '<div class="ed-row' . (empty($it['active']) && isset($it['id']) ? ' inactive' : '') . '" style="' . $grid . '">';
         $h .= '<input type="hidden" name="' . $name . '[' . $idx . '][id]" value="' . e($it['id'] ?? '') . '">';
         $first = true;
         foreach ($cols as $k => $title) {
-            $h .= $cell($title, '<input class="in"' . ($k === 'email' ? ' type="email" inputmode="email" autocapitalize="none"' : '') . ' name="' . $name . '[' . $idx . '][' . $k . ']" value="' . e($it[$k] ?? '') . '" placeholder="' . e($title) . '">', $first || $k === 'email' ? 'wide' : '');
+            $h .= $cell($title, '<input class="in"' . ($k === 'email' ? ' type="email" inputmode="email" autocapitalize="none"' : ($k === 'keywords' ? ' maxlength="500"' : '')) . ' name="' . $name . '[' . $idx . '][' . $k . ']" value="' . e($it[$k] ?? '') . '" placeholder="' . e($title) . '">', $first || $k === 'email' || $k === 'keywords' ? 'wide' : '');
             $first = false;
         }
         $h .= $swCell('aktiv', $name . '[' . $idx . '][active]', !isset($it['id']) || !empty($it['active'])) . $mvCell . '</div>';
@@ -254,6 +256,30 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
         <button type="button" class="btn sm" data-add-row="list-text_blocks" style="margin-top:10px"><?= icon('plus') ?>Hinzufügen</button>
         <div style="margin-top:14px"><button class="btn pri"><?= icon('check') ?>Speichern</button></div>
       </form>
+
+<?php elseif ($section === 'analysis'):
+    $groups = MasterData::subjectGroups();
+    $recent = array_slice(Reports::list(['status' => 'closed']), 0, 20);
+    $names = array_map(static fn ($r) => Analysis::subjectGroup((string) $r['subject'], $groups), $recent);
+    $hits = count(array_filter($names, static fn ($n) => $n !== Analysis::OTHER)); ?>
+      <form method="post" action="<?= $action('save') ?>" class="card">
+        <?= csrf_field() ?>
+        <h3><?= icon('chart') ?>Schlagwort-Gruppen</h3>
+        <p class="hint" style="margin-bottom:10px">Für die Jahresübersicht: Ein Bericht gehört zur ersten Gruppe von oben, deren Suchwort im Thema / Stichwort vorkommt. Mehrere Suchwörter mit Komma trennen; ohne Suchwort gilt der Gruppenname. Was nirgends passt, zählt zu „<?= Analysis::OTHER ?>“.</p>
+        <?= $listEditor('subject_groups', $md['subject_groups'], ['label' => 'Gruppe', 'keywords' => 'Suchwörter']) ?>
+        <div style="margin-top:14px"><button class="btn pri"><?= icon('check') ?>Speichern</button></div>
+      </form>
+      <section class="card">
+        <h3><?= icon('list') ?>Zuordnung der letzten Berichte</h3>
+        <?php if (!$recent): ?>
+        <p class="hint">Noch keine abgeschlossenen Berichte.</p>
+        <?php else: ?>
+        <p class="hint">Stand der gespeicherten Gruppen. <?= $hits ?> von <?= count($recent) ?> Berichten zugeordnet.</p>
+        <?php foreach ($recent as $i => $r): ?>
+        <div class="sg-row"><span><b><?= e($r['subject'] ?: 'ohne Thema') ?></b><span class="hint"><?= e($r['number'] . ' · ' . fmt_date($r['start'])) ?></span></span><span class="ut <?= $names[$i] === Analysis::OTHER ? 'wa' : 'acc' ?>"><?= e($names[$i]) ?></span></div>
+        <?php endforeach; ?>
+        <?php endif; ?>
+      </section>
 
 <?php elseif ($section === 'vehicles'): ?>
       <?php if (!Settings::moduleOn('vehicles')): ?><div class="msg warn"><?= icon('alert') ?><span>Das Modul „Fahrzeuge“ ist aus (Pflichtfelder &amp; Module).</span></div><?php endif; ?>
@@ -517,6 +543,7 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
         if (!$isNew) {
             $tags .= $self ? '<span class="ut">Du</span>' : '';
             $tags .= !empty($u['can_manage_settings']) ? '<span class="ut acc">Admin</span>' : '';
+            $tags .= !empty($u['can_view_analysis']) && empty($u['can_manage_settings']) ? '<span class="ut acc">Auswertungen</span>' : '';
             $tags .= $tfa ? '<span class="ut ok">2FA an</span>' : (Auth::twoFactorRequired($u) ? '<span class="ut wa">2FA fehlt</span>' : '<span class="ut">2FA aus</span>');
             $tags .= !empty($u['must_change_password']) ? '<span class="ut wa">PW-Wechsel offen</span>' : '';
             $tags .= empty($u['active']) ? '<span class="ut er">inaktiv</span>' : '';
@@ -533,7 +560,9 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
             . $cell('Person im Personal', '<select class="in" name="' . $nm('person_id') . '">' . $opts . '</select>', 'wide')
             . $cell($isNew ? 'Passwort (mind. 10 Zeichen)' : 'Neues Passwort (leer = unverändert)', '<input class="in" type="password" name="' . $nm('password') . '" autocomplete="new-password">', 'wide')
             . '</div><div class="uc-sws">'
-            . $swRow('Admin', 'Darf Einstellungen ändern', 'can_manage_settings', !empty($u['can_manage_settings']))
+            . $swRow('Admin', 'Darf alles: Einstellungen und Auswertungen', 'can_manage_settings', !empty($u['can_manage_settings']))
+            // Admins haben das Recht immer: Schalter fest an
+            . '<label class="uc-sw">' . $sw($nm('can_view_analysis'), !empty($u['can_manage_settings']) || !empty($u['can_view_analysis']), !empty($u['can_manage_settings']) ? ' disabled' : '') . '<span><b>Auswertungen</b><span class="hint">Bereich Auswertungen aufrufen</span></span></label>'
             . $swRow('PW beim nächsten Login ändern', 'z. B. nach einem Startpasswort', 'must_change_password', !empty($u['must_change_password']))
             . '<label class="uc-sw">' . $sw($nm('tfa_required'), !empty($u['tfa_required'])) . '<span><b>2FA Pflicht</b><span class="hint">Muss die Zwei-Faktor-Anmeldung einrichten</span></span></label>'
             . $swRow('aktiv', 'Aus = alle Anmeldungen beendet', 'active', $isNew || !empty($u['active']))

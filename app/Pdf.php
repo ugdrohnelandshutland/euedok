@@ -291,21 +291,137 @@ final class Pdf
             . '<td width="33%">' . $L('Divera247-Bezug') . $two($div[0], $div[1]) . '</td></tr></table>';
 
         /* Kopf und Fuß */
+        return self::frame(
+            Reports::documentTitle($r['type']),
+            'Berichts-Nr.',
+            (string) $r['report_number'],
+            ['number' => $r['report_number'], 'date' => fmt_date($r['start']), 'unit' => $unit['name']]
+        ) . $css . $html;
+    }
+
+    /** Kopf (Einheit, Titel, rechts eine Kennung) und Fuß – für Berichte und Auswertungen gleich */
+    private static function frame(string $title, string $rightLabel, string $rightValue, array $footerVars): string
+    {
+        $unit = Settings::unit();
+        $h = static fn ($s) => self::h($s);
         $accent = (string) ($unit['accent_color'] ?? '');
         $accent = preg_match('/^#[0-9a-fA-F]{6}$/', $accent) ? $accent : '#0f6f68';
         $header = '<table width="100%" style="border-bottom:1.5pt solid ' . $accent . '"><tr>'
             . '<td style="padding-bottom:4pt"><b style="font-size:13pt;color:' . $accent . '">' . $h($unit['name'] ?: 'EÜDOK') . '</b><br>'
-            . '<span style="font-size:7pt;letter-spacing:1.4pt;text-transform:uppercase">' . $h(Reports::documentTitle($r['type']) . ($unit['subtitle'] ? ' · ' . $unit['subtitle'] : '')) . '</span></td>'
-            . '<td style="text-align:right;padding-bottom:4pt"><span style="font-size:7pt">Berichts-Nr.</span><br><b style="font-size:15pt">' . $h($r['report_number']) . '</b></td>'
+            . '<span style="font-size:7pt;letter-spacing:1.4pt;text-transform:uppercase">' . $h($title . ($unit['subtitle'] ? ' · ' . $unit['subtitle'] : '')) . '</span></td>'
+            . '<td style="text-align:right;padding-bottom:4pt"><span style="font-size:7pt">' . $h($rightLabel) . '</span><br><b style="font-size:15pt">' . $h($rightValue) . '</b></td>'
             . '</tr></table>';
-        $footer = self::footerHtml(Footer::parts($unit), [
-            'number' => $r['report_number'],
-            'date' => fmt_date($r['start']),
-            'unit' => $unit['name'],
-        ]);
+        $footer = self::footerHtml(Footer::parts($unit), $footerVars);
 
         return '<htmlpageheader name="h">' . $header . '</htmlpageheader><htmlpagefooter name="f">' . $footer . '</htmlpagefooter>'
-            . '<sethtmlpageheader name="h" value="on" show-this-page="1" /><sethtmlpagefooter name="f" value="on" />' . $css . $html;
+            . '<sethtmlpageheader name="h" value="on" show-this-page="1" /><sethtmlpagefooter name="f" value="on" />';
+    }
+
+    /**
+     * Auswertung als PDF (Tabellen wie in Analysis beschrieben): Kopfzeile auf jeder Seite, Summe nur am Ende,
+     * ab 8 Spalten Querformat.
+     */
+    public static function writeAnalysis(string $file, string $title, string $period, string $filters, array $result): void
+    {
+        $t0 = microtime(true);
+        $wide = max(array_map(static fn ($t) => count($t['columns']), $result['tables']) ?: [0]) >= 8;
+        $mpdf = self::make(['format' => $wide ? 'A4-L' : 'A4', 'margin_bottom' => self::bottomMargin(), 'margin_footer' => 8]);
+        $mpdf->SetTitle($title . ' ' . $period);
+        $mpdf->SetAuthor((string) (Settings::unit()['name'] ?: 'EÜDOK'));
+        $mpdf->WriteHTML(self::analysisHtml($title, $period, $filters, $result));
+        $mpdf->Output($file, \Mpdf\Output\Destination::FILE);
+        Log::info('pdf', 'generated', 'PDF erzeugt: ' . $title, ['pages' => $mpdf->page, 'ms' => (int) round((microtime(true) - $t0) * 1000)]);
+    }
+
+    private static function analysisHtml(string $title, string $period, string $filters, array $result): string
+    {
+        $css = '<style>
+            body{font-family:dejavusans;font-size:8.5pt;color:#000;line-height:1.35}
+            h2{font-size:10pt;margin:10pt 0 4pt}
+            table.a{width:100%;border-collapse:collapse}
+            table.a th{background:#e8eef3;border-bottom:1pt solid #6f8597;padding:3pt 4pt;text-align:left;font-size:7pt;color:#24394e}
+            table.a td{border-bottom:0.4pt solid #b9c8d4;padding:3pt 4pt;vertical-align:top}
+            table.a .n{text-align:right}
+            table.a td.f{font-weight:bold;border-top:1.2pt solid #000}
+            table.k td{border:0.6pt solid #6f8597;padding:4pt 8pt;font-size:7pt;color:#3b5063}
+            table.k b{font-size:12pt;color:#000}
+        </style>';
+        $unit = Settings::unit();
+        $html = self::frame($title, 'Zeitraum', $period, ['number' => $title, 'date' => date('d.m.Y'), 'unit' => $unit['name']])
+            . $css . '<div style="font-size:7.5pt;color:#3b5063">' . self::h($filters) . '</div>';
+
+        if ($result['kpis']) {
+            $html .= '<table class="k" style="margin-top:6pt;border-collapse:collapse"><tr>';
+            foreach ($result['kpis'] as [$label, $value, $type]) {
+                $html .= '<td>' . self::h($label) . '<br><b>' . self::h(Analysis::text($value, $type)) . '</b></td>';
+            }
+            $html .= '</tr></table>';
+        }
+        if ($result['chart']) {
+            $html .= '<h2>' . self::h($result['chart']['title']) . '</h2>' . self::chartSvg($result['chart']);
+        }
+        if (!$result['tables']) {
+            $html .= '<p>Keine Berichte im gewählten Zeitraum.</p>';
+        }
+        foreach ($result['tables'] as $t) {
+            $num = array_map(static fn ($c) => in_array($c[1], ['int', 'number', 'duration', 'percent'], true) ? ' class="n"' : '', $t['columns']);
+            $html .= '<h2>' . self::h($t['title']) . '</h2><table class="a"><thead><tr>';
+            foreach ($t['columns'] as $i => [$label]) {
+                $html .= '<th' . $num[$i] . '>' . self::h($label) . '</th>';
+            }
+            $html .= '</tr></thead><tbody>';
+            foreach ($t['rows'] as $r) {
+                $html .= '<tr>';
+                foreach ($t['columns'] as $i => [, $type]) {
+                    $html .= '<td' . $num[$i] . '>' . self::h(Analysis::text($r['c'][$i], $type)) . '</td>';
+                }
+                $html .= '</tr>';
+            }
+            // Summe als letzte Zeile im tbody: tfoot würde mPDF auf jeder Seite wiederholen
+            foreach ($t['foot'] as $f) {
+                $html .= '<tr>';
+                foreach ($t['columns'] as $i => [, $type]) {
+                    $html .= '<td class="f' . ($num[$i] !== '' ? ' n' : '') . '">' . ($f[$i] === null ? '' : self::h(Analysis::text($f[$i], $type))) . '</td>';
+                }
+                $html .= '</tr>';
+            }
+            $html .= '</tbody></table>';
+        }
+        return $html;
+    }
+
+    /** Gestapeltes Balkendiagramm (Berichte je Monat und Art) */
+    private static function chartSvg(array $chart): string
+    {
+        $colors = ['incident' => '#c4202b', 'exercise' => '#24394e'];
+        $other = ['#1d6f68', '#6f8597', '#8a5a00'];
+        $fill = [];
+        foreach ($chart['ids'] as $i => $id) {
+            $fill[$i] = $colors[$id] ?? $other[$i % count($other)];
+        }
+        $max = max(1, ...array_map(static fn ($p) => array_sum($p['values']), $chart['points']));
+        $slot = 640 / count($chart['points']);
+        $svg = '';
+        foreach ($chart['points'] as $k => $p) {
+            $x = 20 + $k * $slot;
+            $y = 110.0;
+            foreach ($p['values'] as $i => $v) {
+                if ($v) {
+                    $h = 90 * $v / $max;
+                    $y -= $h;
+                    $svg .= '<rect x="' . round($x + $slot * .2, 1) . '" y="' . round($y, 1) . '" width="' . round($slot * .6, 1) . '" height="' . round($h, 1) . '" fill="' . $fill[$i] . '"/>';
+                }
+            }
+            $mid = round($x + $slot / 2, 1);
+            if ($total = array_sum($p['values'])) {
+                $svg .= '<text x="' . $mid . '" y="' . round($y - 3, 1) . '" font-size="9" text-anchor="middle">' . $total . '</text>';
+            }
+            $svg .= '<text x="' . $mid . '" y="122" font-size="' . ($slot < 40 ? 6 : 9) . '" text-anchor="middle">' . self::h($p['label']) . '</text>';
+        }
+        foreach ($chart['series'] as $i => $label) {
+            $svg .= '<rect x="' . (20 + $i * 110) . '" y="132" width="9" height="9" fill="' . $fill[$i] . '"/><text x="' . (33 + $i * 110) . '" y="140" font-size="9">' . self::h($label) . '</text>';
+        }
+        return '<img style="width:170mm" src="data:image/svg+xml;base64,' . base64_encode('<svg xmlns="http://www.w3.org/2000/svg" width="680" height="146" viewBox="0 0 680 146"><line x1="20" y1="110" x2="660" y2="110" stroke="#6f8597"/>' . $svg . '</svg>') . '">';
     }
 
     /** „Atemschutz-Minuten gesamt: 390 min (6:30 h)“ für Personenfelder mit „Summe anzeigen“ */

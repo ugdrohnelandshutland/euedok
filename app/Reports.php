@@ -506,7 +506,7 @@ final class Reports
             $out[$f['id']] = match ($f['type']) {
                 'number' => (is_numeric($v) ? (str_contains((string) $v, '.') ? (float) $v : (int) $v) : null),
                 'checkbox' => ($v === null ? null : (bool) $v),
-                'date' => (is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : null),
+                'date' => (is_string($v) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $v, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $v : null),
                 'select' => (is_string($v) && in_array($v, (array) ($f['options'] ?? []), true) ? $v : null),
                 default => (is_scalar($v) && trim((string) $v) !== '' ? mb_substr(trim((string) $v), 0, 2000) : null),
             };

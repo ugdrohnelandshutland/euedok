@@ -63,6 +63,11 @@ final class MasterData
         return self::active(Settings::masterData()['text_blocks']);
     }
 
+    public static function subjectGroups(): array
+    {
+        return self::active(Settings::masterData()['subject_groups']);
+    }
+
     public static function alertSources(): array
     {
         return self::active(Settings::masterData()['alert_sources']);

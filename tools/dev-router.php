@@ -25,6 +25,9 @@ $routes = [
     '#^/reports/([A-Za-z0-9._-]+)/confirmations/?$#' => ['confirmations.php', ['n' => 1]],
     '#^/reports/([A-Za-z0-9._-]+)/edit$#' => ['report.php', ['n' => 1, 'edit' => '=1']],
     '#^/reports/([A-Za-z0-9._-]+)/?$#' => ['report.php', ['n' => 1]],
+    '#^/analysis/?$#' => ['analysis.php', []],
+    '#^/analysis/([a-z]+)\.(pdf|xlsx)$#' => ['analysis.php', ['a' => 1, 'f' => 2]],
+    '#^/analysis/([a-z]+)/?$#' => ['analysis.php', ['a' => 1]],
     '#^/settings/?$#' => ['settings.php', []],
     '#^/settings/([a-z]+)/?$#' => ['settings.php', ['s' => 1]],
 ];

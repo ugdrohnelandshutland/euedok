@@ -36,7 +36,7 @@ Einheitsdaten, Zugangsdaten und Server-Adressen stehen nie im Repository.
 | Updates | Über **Einstellungen → Update**: Suche nach neuen Versionen **nur auf Klick**, Installation nur signierter Pakete aus den GitHub-Releases, vorherige Version bleibt zum Zurückholen (Abschnitt 8c) |
 | Protokolle | Eigenes Protokollsystem je Bereich (Anmeldung, Berichte, Mail, PDF, Divera, QR, Update, Fehler) mit einstellbarer Stufe; im Browser einsehbar und als ZIP herunterladbar |
 | Einstellungen | **Ausschließlich über die Einstellungsseite im Browser – schon ab Stufe 1.** Keine Konfigurationsdateien, die von Hand bearbeitet werden; Ersteinrichtung per Assistent |
-| Rollen | Keine Freigabe-Rollen; jeder schließt seine Berichte selbst ab. Einziges Merkmal: „darf Einstellungen ändern“. Zusätzlich technische QR-Zugänge, die nur „Bericht erstellen“ dürfen (7b) |
+| Rollen | Keine Freigabe-Rollen; jeder schließt seine Berichte selbst ab. Merkmal: „darf Einstellungen ändern“; zusätzlich „Auswertungen ansehen“ (Abschnitt 6). Zusätzlich technische QR-Zugänge, die nur „Bericht erstellen“ dürfen (7b) |
 | Unterschriften | Keine. PDF trägt Vermerk „Abgeschlossen durch … am …“ |
 | PDF-Layout | Festes **Formular-Layout** (geschlossenes Raster, nummerierte Abschnitte, Personal zweispaltig, Einheitsführer hervorgehoben); Kopf aus der Einheit, Fußzeile mit drei frei gestaltbaren Feldern (links/Mitte/rechts) |
 | PDF-Erzeugung | Serverseitig (sieht auf jedem Gerät gleich aus) |
@@ -46,7 +46,7 @@ Einheitsdaten, Zugangsdaten und Server-Adressen stehen nie im Repository.
 | Funktionen | **Gestrichen** – weder im Bericht noch in der Verwaltung |
 | Personenfelder | Je eingesetzter Person **optionale Zusatzfelder**, in der Verwaltung konfigurierbar (wie bei den Fahrzeugen). Beispiel: „Atemschutz-Minuten“ |
 | Atemschutzzeit | Nur pro Person (nicht pro Gerät) – umgesetzt als konfiguriertes Personenfeld „Atemschutz-Minuten“ (optional, mit Summe) |
-| Auswertungen | **Nicht Teil dieses Projekts** (auch keine Jahresauswertung) – erfolgen extern auf Basis der JSON-Dateien |
+| Auswertungen | Abschnitt 6: Bereich „Auswertungen“ mit Gesamtsummen, Export als PDF und Excel (feste Werte, keine Formeln), eigenes Recht „Auswertungen ansehen“. JSON-Dateien bleiben ohne das Tool lesbar |
 | Pflichtfelder | Konfigurierbar; Standard: Art, Beginn, Ende, Ort, Thema, mind. eine Person, Einheitsführer |
 | Einheitsführer | Wird **automatisch** gesetzt (Ersteller bzw. angemeldete Person, sonst erste eingesetzte Person) und in der Personalliste mit einem Stern markiert; „Ändern“ wählt aus den eingesetzten Personen. Gleiche Bezeichnung für alle Berichtsarten |
 | Alarmierung | Konfigurierbare Schnellauswahl **plus** freie Eingabe abweichender Quellen; frei eingegebene Quellen bleiben nur im jeweiligen Bericht (kein neuer Vorschlag) |
@@ -247,11 +247,160 @@ die Personenfelder (z. B. „Atemschutz-Minuten“, optional)
 
 ## 6. Auswertungen
 
-**Nicht Teil dieses Projekts.** Das Tool erfasst und legt ab; Auswertungen (z. B.
-Atemschutzzeit pro Person und Jahr) erfolgen extern. Dafür sind die JSON-Dateien so
-aufgebaut, dass sie ohne das Tool vollständig lesbar sind (IDs + Bezeichnungen,
-Atemschutz-Minuten pro Person, Berichtsart, Zeitraum). Alle Berichte lassen sich als ZIP
-herunterladen.
+**Status: umgesetzt am 23.12.2026** (Konzept vom 20.12.2026); die Rückmeldung der Kollegen
+(unten) steht noch aus.
+
+Bisher waren Auswertungen ausdrücklich extern vorgesehen. Die JSON-Dateien bleiben
+weiterhin ohne das Tool vollständig lesbar, und der ZIP-Export bleibt.
+
+### Grundsätze (entschieden)
+
+- Neuer Menüpunkt **„Auswertungen“** neben „Berichte“ und „Einstellungen“
+- Neues Recht **„Auswertungen ansehen“** am Zugang, weil die Auswertungen personenbezogen
+  sind (Namen, Einsatzzeiten). Ohne das Recht kein Menüpunkt, keine Seite, kein Export.
+  Admins („Einstellungen ändern“) haben es immer, allen anderen wird es einzeln vergeben.
+  QR-Zugänge haben das Recht nie
+- **Filter für alle Auswertungen:** Zeitraum (Jahr oder von–bis) und Art (Einsätze,
+  Übungen oder beide); je nach Auswertung zusätzlich Person oder Fahrzeug
+- Gezählt werden **nur abgeschlossene Berichte**, jeweils in der neuesten Revision
+- **Jede Tabelle hat eine Gesamtsumme**, als Summenzeile am Ende. Gestaltet wie die
+  dunkle Zusammenfassung im Formular. Bei Personal gibt es zusätzlich den Durchschnitt pro Person
+- **Ausgabe:** Bildschirm, **PDF** (mPDF, gleicher Kopf und Fuß wie die Berichte) und
+  **Excel (.xlsx)**. Export immer genau mit den Filtern, die gerade eingestellt sind
+- **Zwei Summen klar getrennt:** *Einsatzdauer* ist die Summe der Berichtsdauer (Einsatz
+  3 h = 3 h). *Personalstunden* ist die Summe der Stunden aller Personen (3 h × 10
+  Personen = 30 h)
+
+### Zahlenfelder – allgemeingültig (entschieden)
+
+Nichts ist auf ein bestimmtes Feld zugeschnitten (z. B. Atemschutz). Für **jedes**
+Personen- und Fahrzeugfeld vom Typ Zahl gilt automatisch, auch für selbst angelegte:
+
+- Spalte **Summe** des Felds pro Person bzw. Fahrzeug
+- Spalte **Anzahl**: in wie vielen Berichten der Wert größer als 0 ist
+- **Sortierbar** nach jeder Spalte
+- Filter **„nur mit Wert in …“** mit Auswahl des Felds; Zeilen mit 0 fallen dann weg
+- In der Summenzeile stehen Summe und Anzahl
+- **Welche Felder erscheinen:** jedes Zahlenfeld, das im gewählten Zeitraum in mindestens
+  einem Bericht vorkommt. Der Name kommt aus den aktuellen Einstellungen. Wurde das Feld
+  inzwischen gelöscht, gilt der Name aus `field_definitions` im Bericht
+
+Beispiel: Wer war dieses Jahr wie viel unter Atemschutz? Dafür A2 Personal mit Zeitraum
+2026 öffnen, nach „Atemschutz Summe“ sortieren und auf „nur mit Wert in Atemschutz“
+filtern. Die Summenzeile zeigt die Gesamtminuten. Details pro Person stehen in A5.
+
+### Die Auswertungen
+
+**A1 Jahresübersicht**
+- Kennzahlen: Anzahl Berichte, Einsätze, Übungen, Einsatzdauer gesamt, Personalstunden gesamt
+- Tabelle nach Schlagwort-Gruppe (siehe unten): Anzahl, Einsatzdauer, Personalstunden, Ø Personen
+  je Bericht
+- Tabelle nach Monat (Jan–Dez): Einsätze, Übungen, Einsatzdauer, Personalstunden.
+  Balkendiagramm nur am Bildschirm und im PDF
+- Summenzeile über alle Spalten
+
+**Schlagwort-Gruppen** (Entscheidung vom 23.12.2026, ersetzt die Tabelle nach Alarmquelle)
+- Themen sind Freitext und fast nie gleich. Deshalb legt man unter „Einstellungen →
+  Auswertungen“ Gruppen mit Suchwörtern an. Startwerte: BMA (Suchwort
+  „Brandmeldeanlage“), Brand, THL, Übung
+- Ein Bericht gehört zur ersten Gruppe von oben, deren Suchwort im Thema vorkommt
+  (Groß- und Kleinschreibung egal, auch als Wortteil). Ohne Treffer: „Sonstiges“
+- Zugeordnet wird erst beim Auswerten. Änderungen gelten damit auch für alte Berichte,
+  die Berichte selbst bleiben unverändert
+- Die Einstellungsseite zeigt, wo die letzten 20 Berichte landen
+
+**A2 Personal**: eine Zeile pro Person
+- Einsätze, Übungen, Stunden (mit abweichenden Zeiten), Übungsbeteiligung in %
+- dazu je Zahlenfeld die Spalten Summe und Anzahl
+- Summenzeile mit Anzahl Personen und allen Zahlenspalten, außerdem eine Ø-Zeile pro Person
+- Klick auf eine Person öffnet ihren Einzelnachweis (A5)
+
+**A3 Fahrzeuge**: eine Zeile pro Fahrzeug
+- Anzahl Einsätze und Übungen
+- Dauer aus Aus- und Einrückzeit. Fehlt eine der beiden Zeiten, gilt die Berichtszeit
+- dazu je Fahrzeug-Zahlenfeld die Spalten Summe und Anzahl (z. B. Kilometer)
+- Summenzeile mit Gesamtdauer und allen Feldern
+
+**A4 Geräte**: eine Zeile pro Gerät
+- Anzahl Berichte, davon Einsätze und Übungen, letzter Einsatz (Datum)
+- Summenzeile
+
+**A5 Einzelnachweis Person**: Auswahl einer Person und eines Zeitraums
+- eine Zeile pro Bericht: Datum, Nummer, Art, Stichwort, eigene Zeit von–bis, Stunden,
+  Werte der Personenfelder
+- Summenzeile: Anzahl Berichte, Stunden, Summen der Felder
+
+**A6 Rohdaten** (nur Excel, zum Weiterverarbeiten, z. B. mit Pivot-Tabellen): drei Blätter
+- *Berichte*: eine Zeile pro Bericht. Nummer, Art, Alarmquelle, Beginn, Ende, Dauer, Ort,
+  Stichwort, Einsatzleiter, Anzahl Personen, Anzahl Fahrzeuge, Zusatzfelder
+- *Personal*: eine Zeile pro Person und Bericht. Nummer, Datum, Person, eigene Zeit,
+  Stunden, Personenfelder
+- *Fahrzeuge*: eine Zeile pro Fahrzeug und Bericht. Nummer, Datum, Fahrzeug, Aus- und
+  Einrückzeit, Dauer, Fahrzeugfelder
+- Die Summenzeile steht über der Kopfzeile, damit die Tabelle für Pivot-Tabellen sauber bleibt
+
+### Erweiterbarkeit (Anforderung vom 23.12.2026)
+
+A1–A6 sind nur die ersten Auswertungen. Weitere müssen sich später ohne Umbau ergänzen
+lassen. Dafür sind Berechnung und Ausgabe getrennt:
+
+- **Gemeinsame Grundlage:** Berichte laden (abgeschlossen, neueste Revision), Zeitraum und
+  Art filtern, Stunden und Zahlenfelder berechnen. Das gibt es genau einmal, damit alle
+  Auswertungen gleich zählen
+- **Eine Auswertung** besteht aus Name, Kurzbeschreibung, benötigten Filtern und einer
+  Berechnung. Sie liefert eine oder mehrere Tabellen: Spalten mit Typ (Text, Zahl, Dauer,
+  Datum), Zeilen und Summenzeile
+- **Gemeinsame Ausgabe:** Bildschirm, Handy, PDF und Excel stellen jede solche Tabelle dar,
+  ohne die einzelne Auswertung zu kennen
+- **Zentrale Liste** aller Auswertungen. Daraus entstehen Auswahl, Adresse
+  (`/analysis/<name>`) und Exporte
+- **Neue Auswertung** = Berechnung schreiben, in die Liste eintragen, Test ergänzen.
+  Recht, Filter, Summenzeile und Exporte gelten automatisch
+- Eigener Code ist nur für Sonderdarstellungen nötig, z. B. ein neues Diagramm
+- Nicht vorgesehen: Auswertungen in der Oberfläche selbst zusammenstellen. Eine neue
+  Auswertung kommt mit einem Update
+
+### Excel-Export (entschieden)
+
+- **Keine Formeln.** Alle Summen und Durchschnitte berechnet EÜDOK und schreibt sie als
+  feste Werte in die Datei. Excel rechnet nichts
+- Folge: Filtert man in Excel, bleibt die Summenzeile unverändert. Gefiltert wird deshalb
+  in EÜDOK vor dem Export
+- Zahlen und Datumswerte als echte Werte, nicht als Text. Kopfzeile fixiert.
+  Ein Tabellenblatt pro Auswertung. Kein Autofilter
+- Zeiten zweimal: als Text `142:15` zum Lesen und als Zahl `142,25` (Stunden dezimal)
+- Technik: eine kleine eigene Klasse schreibt die .xlsx-Datei über `ext-zip`, das ohnehin
+  Pflicht ist. Keine neue Abhängigkeit, kein PhpSpreadsheet
+
+### Darstellung (Entwurf)
+
+- **Desktop:** oben die Auswertung, darunter Zeitraum und Art, rechts die Knöpfe PDF und
+  Excel. Darunter die Kennzahlen und die Tabelle mit Summenzeile. Bei vielen Spalten lässt
+  sich die Tabelle seitlich scrollen
+- **Handy:** eine Zeile pro Person bzw. Fahrzeug mit allen Werten untereinander. Am Ende
+  die Summe als dunkler Block. PDF und Excel sind dort nur als Symbole zu sehen
+- **PDF:** Summenzeile fett mit Linie darüber, Kopfzeile auf jeder Seite wiederholt, die
+  Summe nur am Ende. Ab etwa 8 Spalten im Querformat. Eine Auswertung pro PDF
+
+### Datenschutz (Vorschlag)
+
+- Jeder Export wird protokolliert: wer, welche Auswertung, welcher Zeitraum. Inhalte
+  werden nicht protokolliert
+- Im Dateinamen steht kein Personenname
+
+### Entschieden am 20.12.2026
+
+- Erste Version: **alle sechs Auswertungen** (A1–A6)
+- Stunden pro Person **mit den abweichenden Zeiten** (gekommen/gegangen), nicht mit der
+  Berichtsdauer
+- Excel **ohne Autofilter**
+- **Admins dürfen immer alles**, also auch die Auswertungen (geändert am 23.12.2026).
+  Allen anderen Zugängen wird „Auswertungen ansehen“ einzeln vergeben
+- Pfad **`/analysis`**, ein eigener Bereich wie `/settings` (Abschnitt 8b)
+
+### Offene Fragen
+
+- Rückmeldung der Kollegen: Fehlt eine Auswertung, ist eine überflüssig, welche ist am dringendsten?
 
 ## 7. Abläufe
 
@@ -685,6 +834,8 @@ nach. Im Code werden Links immer als Pfad erzeugt (`base_url('reports/…')`), n
 | `/reports/E-2026-003/confirmations/<Datei>.pdf` | versendete Bestätigung (nur Dateien aus dem Versandprotokoll) |
 | `/reports/E-2026-003/pdf` · `/json` | Download |
 | `/reports/2026.zip` · `/reports/all.zip` | ZIP-Export eines Jahres bzw. aller Berichte |
+| `/analysis` · `/analysis/<name>` | Auswertungen (Abschnitt 6; Recht „Auswertungen ansehen“), `<name>`: `overview`, `personnel`, `vehicles`, `equipment`, `person`, `raw` |
+| `/analysis/<name>.pdf` · `.xlsx` | Export mit den Filtern aus den Parametern |
 | `/settings` · `/settings/<bereich>` | Einstellungen, z. B. `/settings/users`, `/settings/update` |
 | `/setup` | Einrichtungsassistent (nur vor der Einrichtung) |
 | `/q/<schlüssel>` · `/q` | QR-Schnellerfassung (Aufkleber-Link bzw. laufende QR-Sitzung) |
@@ -772,6 +923,9 @@ Repository), das Passwort wird bei jedem Lauf abgefragt.
   "alert_sources": [
     { "id": "ils", "label": "ILS Musterkreis" },
     { "id": "police", "label": "Polizei" }
+  ],
+  "subject_groups": [
+    { "id": "brand", "label": "Brand", "keywords": "Brand, Rauch", "active": true }
   ]
 }
 ```
@@ -917,7 +1071,7 @@ Anhänge (Fotos, Flug-Logs) · Import alter Berichte · Ablage der PDFs in Nextc
 
 ## 12. Offene Punkte
 
-Keine offenen Konzeptfragen.
+- **Auswertungen** (Abschnitt 6): umgesetzt; Rückmeldung der Kollegen abwarten
 
 **Später nachzureichen:**
 - Logo (zum Release, Stufe 2)

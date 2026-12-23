@@ -110,6 +110,29 @@ final class Auth
         return !empty(self::user()['can_manage_settings']);
     }
 
+    /** Recht „Auswertungen ansehen“ – Admins („Einstellungen ändern“) dürfen immer alles */
+    public static function canViewAnalysis(): bool
+    {
+        return self::mayViewAnalysis(self::user());
+    }
+
+    /** @param ?array $u Zugang, null = nicht angemeldet */
+    public static function mayViewAnalysis(?array $u): bool
+    {
+        return !empty($u['can_manage_settings']) || !empty($u['can_view_analysis']);
+    }
+
+    /** Für die Auswertungen und jeden Export; QR-Sitzungen sind nicht angemeldet und kommen nie so weit */
+    public static function requireAnalysisRight(): array
+    {
+        $u = self::requireLogin();
+        if (!self::canViewAnalysis()) {
+            http_response_code(403);
+            exit('Keine Berechtigung für die Auswertungen.');
+        }
+        return $u;
+    }
+
     /** @param bool $passwordPage true nur für „Mein Zugang“ – dort darf ein Pflichtwechsel erledigt werden */
     public static function requireLogin(bool $passwordPage = false): array
     {
