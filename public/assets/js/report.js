@@ -402,7 +402,6 @@
   function renderPeople() {
     if (!$('people-chips')) return;
     var src = cfg.lists.personnel;
-    $('people-src').innerHTML = src.source === 'divera' ? '<span class="src">Divera · ' + (src.stale ? 'Stand ' + esc(fmtDt(src.fetched_at)) : 'live') + '</span>' : '';
     var selected = {};
     data.personnel.forEach(function (p) { selected[p.id] = p; });
     var items = src.items.filter(function (p) { return matchesPerson(p.name, search); });
@@ -417,6 +416,8 @@
     $('people-chips').innerHTML = html;
 
     $('people-count').textContent = data.personnel.length;
+    $('people-sel').textContent = data.personnel.length;
+    $('people-sel').classList.toggle('on', data.personnel.length > 0);
     var pt = !!cfg.modules.person_times;
     if ($('people-swap')) $('people-swap').hidden = !(pt && data.personnel.length >= 2);
     var anyTime = pt && data.personnel.some(hasTime);
@@ -768,7 +769,6 @@
     var box = $('veh-list');
     if (!box) return;
     var vs = cfg.lists.vehicles;
-    $('veh-src').innerHTML = vs.items.some(function (v) { return v.source === 'divera'; }) ? '<span class="src">Divera · ' + (vs.stale ? 'Stand ' + esc(fmtDt(vs.fetched_at)) : 'live') + '</span>' : '';
     var chosen = {};
     data.vehicles.forEach(function (v) { chosen[v.id] = v; });
     var anyTime = !!cfg.modules.vehicle_times && data.vehicles.some(hasTime);

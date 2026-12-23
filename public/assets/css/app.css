@@ -122,6 +122,9 @@ h2{font-size:18px;font-weight:600;letter-spacing:-.01em}
 .card{background:var(--strip);border:1px solid var(--line);border-radius:var(--r-m);padding:16px}
 .card h3{font-size:13px;letter-spacing:0;color:var(--quiet);font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:7px}
 .card h3 .r{margin-left:auto}
+/* Anzahl der Gewählten direkt neben dem Titel */
+.sel-n{flex:none;min-width:38px;padding:2px 10px;border-radius:var(--r-s);background:var(--raised);color:var(--quiet);font-size:20px;font-weight:700;line-height:1.4;text-align:center;font-variant-numeric:tabular-nums}
+.sel-n.on{background:var(--fill);color:#fff}
 /* Icon-Knöpfe in Kopfzeilen: 44px Tippfläche, Zeile bleibt so hoch wie der Text */
 .hbs{display:flex;gap:6px;margin-left:auto;flex:none}
 /* Kopfzeile mit Icon-Knopf: 10px Kartenrand–Knopf und Knopf–Inhalt (Karte 16px Innenabstand, 12px Lücke) */
@@ -562,6 +565,8 @@ dl.facts dd{font-weight:600;overflow-wrap:anywhere}
   .card h3{flex-wrap:wrap}
   .card h3 .r{flex-basis:100%;margin-left:0}
   .card h3>span:not(.r):not(.hbs){flex:1 1 0;min-width:0}
+  .card h3:has(.sel-n){flex-wrap:nowrap}
+  .card h3>span:not(.r):not(.hbs):has(+.sel-n){flex:0 1 auto}
   /* kurze Zähler bleiben wie am PC rechts in der Titelzeile (sonst springt der Inhalt beim ersten Antippen) */
   .card h3 .r.cnt{flex-basis:auto;margin-left:auto;white-space:nowrap}
 }

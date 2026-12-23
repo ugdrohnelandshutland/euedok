@@ -83,7 +83,7 @@ $gearLabel = !empty($cfg['modules']['equipment']) ? 'Geräte' : 'Fahrzeuge';
     <?php endif; ?>
     <?php if (!empty($cfg['modules']['vehicles'])): ?>
     <div class="card fieldset" data-req="vehicles">
-      <h3><?= icon('truck') ?><span class="<?= $req('vehicles') ?>">Eingesetzte Fahrzeuge</span><span class="r cnt" id="veh-src"></span><?php if (!empty($cfg['divera']['lookup']) && !empty($cfg['modules']['vehicle_times']) && \Euedok\Divera::vehiclesFromDivera()): ?><span class="hbs"><button type="button" class="btn sm hb" id="veh-times" aria-label="Aus- und Einrückzeiten aus Divera holen" title="Aus- und Einrückzeiten aus Divera holen"><?= icon('cloud-down') ?></button></span><?php endif; ?></h3>
+      <h3><?= icon('truck') ?><span class="<?= $req('vehicles') ?>">Eingesetzte Fahrzeuge</span><?php if (!empty($cfg['divera']['lookup']) && !empty($cfg['modules']['vehicle_times']) && \Euedok\Divera::vehiclesFromDivera()): ?><span class="hbs"><button type="button" class="btn sm hb" id="veh-times" aria-label="Aus- und Einrückzeiten aus Divera holen" title="Aus- und Einrückzeiten aus Divera holen"><?= icon('cloud-down') ?></button></span><?php endif; ?></h3>
       <div class="stack" id="veh-list"></div>
     </div>
     <div id="veh-sums" class="stack"></div>
@@ -100,7 +100,7 @@ $gearLabel = !empty($cfg['modules']['equipment']) ? 'Geräte' : 'Fahrzeuge';
       <button type="button" class="btn sm" id="lead-change">Ändern</button>
     </div>
     <div class="card fieldset" data-req="personnel">
-      <h3><?= icon('users') ?><span class="<?= $req('personnel') ?>">Eingesetztes Personal</span><span class="r cnt" id="people-src"></span><span class="hbs"><button type="button" class="btn sm hb" id="guest-add" aria-label="Gast hinzufügen" title="Gast hinzufügen"><?= icon('user-plus') ?></button></span></h3>
+      <h3><?= icon('users') ?><span class="<?= $req('personnel') ?>">Eingesetztes Personal</span><b class="sel-n" id="people-sel">0</b><span class="hbs"><button type="button" class="btn sm hb" id="guest-add" aria-label="Gast hinzufügen" title="Gast hinzufügen"><?= icon('user-plus') ?></button></span></h3>
       <input class="in" type="search" id="people-search" placeholder="Person suchen …" autocomplete="off">
       <div class="chips" id="people-chips"></div>
     </div>
