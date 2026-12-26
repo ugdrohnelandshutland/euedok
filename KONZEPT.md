@@ -1017,7 +1017,10 @@ hinterlegt werden.
   2. Entpacken, Inhalt und Mindest-PHP-Version prüfen; Rechte wie beim FTP-Upload
      (Ordner 0755, Dateien 0644 – sonst antwortet der Webserver mit 403)
   3. Kurzer **Wartungsmodus** („Update läuft“) für die Sekunden des Tauschs
-  4. `app/`, `public/`, `vendor/` per Umbenennen tauschen; der alte Stand wandert nach
+  4. `app/` und `vendor/` per Umbenennen tauschen, in `public/` nur den Inhalt (der
+     Dokumentstamm bleibt bestehen, cPanel-Blöcke in `.htaccess` und fremde Dateien
+     bleiben erhalten – außer eigenen PHP-Dateien direkt in `public/`, die wandern mit in
+     die Sicherung und sind nach dem nächsten Update weg); der alte Stand wandert nach
      `data/updates/previous/`
   5. **Selbsttest** (Aufruf von `/login`); schlägt er fehl, wird automatisch die vorherige
      Version wiederhergestellt

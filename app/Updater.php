@@ -7,8 +7,8 @@ namespace Euedok;
  * Update über die öffentlichen GitHub-Releases – nur auf Klick in den Einstellungen, nie automatisch.
  *
  * Ablauf: Release abfragen → ZIP + Signatur laden → Signatur prüfen (Ed25519) → nach data/updates/staging entpacken
- * → Inhalt prüfen → Wartungsmodus → app/, public/, vendor/ per Umbenennen tauschen (alter Stand nach
- * data/updates/previous) → Selbsttest → bei Fehler automatisch zurück. data/ wird nie angefasst.
+ * → Inhalt prüfen → Selbsttest vorab → Wartungsmodus → app/, vendor/ per Umbenennen tauschen, in public/ nur den
+ * Inhalt (alter Stand nach data/updates/previous) → Selbsttest → bei Fehler automatisch zurück. data/ wird nie angefasst.
  *
  * Nur Pakete, die mit dem privaten Release-Schlüssel signiert sind, werden installiert – auch ein Angreifer mit
  * Admin-Zugang oder Zugriff auf das GitHub-Konto kann so keinen fremden Code einspielen.
@@ -21,6 +21,10 @@ final class Updater
     private const DIRS = ['app', 'public', 'vendor'];
     private const MAX_BYTES = 64 * 1048576;
     private const MAINTENANCE_SECONDS = 600;
+    /** Fehlercode: Tausch gescheitert und nicht vollständig zurückgelegt */
+    private const NOT_RESTORED = 1;
+    /** Kurzfassung des letzten Selbsttests für die Meldung an den Benutzer */
+    private static string $lastTest = '';
 
     /* ---------- Release abfragen (nur auf Klick) ---------- */
 
@@ -145,6 +149,12 @@ final class Updater
             self::fixPermissions($staging);
             self::validate($staging, $version);
 
+            // Läuft der Selbsttest schon jetzt nicht, wäre er nach dem Tausch wertlos → vorher abbrechen, nichts geändert
+            if (!self::skipSelfTest() && self::selfTest() === false) {
+                self::removeTree($staging);
+                throw new \RuntimeException('Der Selbsttest scheitert schon mit der installierten Version (' . self::$lastTest . ') – Update nicht begonnen, nichts geändert. Bitte die öffentliche Adresse in den Einstellungen prüfen; Details unter Protokolle → Update.');
+            }
+
             // 3) Tauschen (Wartungsmodus nur für die Sekunden des Tauschs)
             self::preloadClasses();
             Storage::write('maintenance.json', ['until' => time() + self::MAINTENANCE_SECONDS, 'version' => $version]);
@@ -166,10 +176,12 @@ final class Updater
                 $test = self::selfTestWithRetry();
             }
             if ($test === false) {
+                $reason = self::$lastTest;
                 self::swapPrevious($version);
+                self::resetOpcache();
                 self::removeTree(self::workDir() . '/previous'); // fehlerhafte Version nicht als „vorherige“ anbieten
                 Log::error('update', 'selftest_failed', 'Selbsttest nach Update fehlgeschlagen – alte Version wiederhergestellt', ['from' => $from, 'to' => $version]);
-                throw new \RuntimeException('Nach dem Update startete EÜDOK nicht fehlerfrei. Version ' . $from . ' wurde automatisch wiederhergestellt.');
+                throw new \RuntimeException('Nach dem Update startete EÜDOK nicht fehlerfrei (' . $reason . '). Version ' . $from . ' wurde automatisch wiederhergestellt.');
             }
 
             self::record('update', $from, $version, $user);
@@ -353,20 +365,16 @@ final class Updater
         $done = [];
         try {
             foreach (self::DIRS as $d) {
-                // oberster Ordner bekommt exakt die Rechte des bisherigen (z. B. public/ als Dokumentstamm)
+                // oberster Ordner bekommt exakt die Rechte des bisherigen
                 @chmod($staging . '/' . $d, fileperms(EUEDOK_ROOT . '/' . $d) & 0777);
-                self::move(EUEDOK_ROOT . '/' . $d, $new . '/' . $d);
-                $done[] = [$d, 'out'];
-                self::move($staging . '/' . $d, EUEDOK_ROOT . '/' . $d);
-                $done[] = [$d, 'in'];
+                self::swapDir($d, $staging . '/' . $d, $new . '/' . $d);
+                $done[] = $d;
             }
         } catch (\Throwable $e) {
-            foreach (array_reverse($done) as [$d, $step]) {
-                $step === 'in' ? @rename(EUEDOK_ROOT . '/' . $d, $staging . '/' . $d) : @rename($new . '/' . $d, EUEDOK_ROOT . '/' . $d);
-            }
+            $intact = self::undo($done, $new, $staging) && $e->getCode() !== self::NOT_RESTORED;
             @rmdir($new); // nur wenn leer – klemmt ein Zurück-Umbenennen, liegt dort noch der alte Stand
             Log::error('update', 'swap_failed', $e->getMessage());
-            throw new \RuntimeException('Austausch der Programmdateien fehlgeschlagen – alter Stand bleibt aktiv. ' . $e->getMessage());
+            throw new \RuntimeException('Austausch der Programmdateien fehlgeschlagen' . ($intact ? ' – alter Stand bleibt aktiv. ' : ' und nicht vollständig rückgängig gemacht. Reste des alten Stands liegen in data/updates/previous.new. ') . $e->getMessage());
         }
         self::removeTree($prev);
         if (!@rename($new, $prev)) { // neuer Stand läuft schon – ohne Sicherung weiter statt Abbruch
@@ -391,16 +399,12 @@ final class Updater
         $done = [];
         try {
             foreach (self::DIRS as $d) {
-                self::move(EUEDOK_ROOT . '/' . $d, $tmp . '/' . $d);
-                $done[] = [$d, 'out'];
-                self::move($prevDir . '/' . $d, EUEDOK_ROOT . '/' . $d);
-                $done[] = [$d, 'in'];
+                self::swapDir($d, $prevDir . '/' . $d, $tmp . '/' . $d);
+                $done[] = $d;
             }
         } catch (\Throwable $e) {
-            foreach (array_reverse($done) as [$d, $step]) {
-                $step === 'in' ? @rename(EUEDOK_ROOT . '/' . $d, $prevDir . '/' . $d) : @rename($tmp . '/' . $d, EUEDOK_ROOT . '/' . $d);
-            }
-            throw new \RuntimeException('Wiederherstellen fehlgeschlagen – aktueller Stand bleibt aktiv. ' . $e->getMessage());
+            $intact = self::undo($done, $tmp, $prevDir) && $e->getCode() !== self::NOT_RESTORED;
+            throw new \RuntimeException('Wiederherstellen fehlgeschlagen' . ($intact ? ' – aktueller Stand bleibt aktiv. ' : ' und nicht vollständig rückgängig gemacht. Reste des bisherigen Stands liegen in data/updates/swap. ') . $e->getMessage());
         }
         // Was eben aktiv war, wird zur neuen „vorherigen“ Version
         foreach (self::DIRS as $d) {
@@ -408,6 +412,118 @@ final class Updater
         }
         file_put_contents($prevDir . '/version.json', json_encode(['version' => $activeVersion, 'replaced_at' => now_iso()]));
         self::removeTree($tmp);
+    }
+
+    /**
+     * Setzt den Stand aus $in als Programmordner $d ein, der bisherige wandert nach $out ($in ist danach weg).
+     * Scheitert ein Schritt, ist der Ordner wieder wie vorher – sonst Fehlercode NOT_RESTORED, die Sicherung bleibt in $out.
+     */
+    private static function swapDir(string $d, string $in, string $out): void
+    {
+        $live = EUEDOK_ROOT . '/' . $d;
+        if ($d === 'public') {
+            self::swapContents($live, $in, $out);
+            return;
+        }
+        self::move($live, $out);
+        try {
+            self::move($in, $live);
+        } catch (\Throwable $e) {
+            throw @rename($out, $live) ? $e : new \RuntimeException($e->getMessage(), self::NOT_RESTORED);
+        }
+    }
+
+    /** Bereits getauschte Ordner zurücktauschen; false = nicht vollständig gelungen */
+    private static function undo(array $done, string $old, string $new): bool
+    {
+        $ok = true;
+        foreach (array_reverse($done) as $d) {
+            try {
+                self::swapDir($d, $old . '/' . $d, $new . '/' . $d);
+            } catch (\Throwable $e) {
+                $ok = false;
+                Log::error('update', 'undo_failed', $e->getMessage(), ['dir' => $d]);
+            }
+        }
+        return $ok;
+    }
+
+    /**
+     * public/ ist der Dokumentstamm: Der Ordner selbst bleibt bestehen, getauscht wird nur sein Inhalt. Webserver
+     * (LiteSpeed) finden einen ausgetauschten Dokumentstamm teils erst nach Minuten wieder. Dateien werden atomar
+     * überschrieben, .htaccess und index.php fehlen also nie. Fremde Dateien des Hosters (.well-known, .user.ini,
+     * cgi-bin …) bleiben liegen. Entfernt werden PHP-Dateien, die der neue Stand nicht hat – auch fremde, denn sie
+     * sind von veralteten EÜDOK-Seiten nicht zu unterscheiden.
+     */
+    private static function swapContents(string $live, string $in, string $out): void
+    {
+        $names = static fn (string $dir): array => array_values(array_diff(scandir($dir) ?: [], ['.', '..']));
+        if (!is_dir($out) && !@mkdir($out, 0755, true)) {
+            throw new \RuntimeException('Ordner nicht anlegbar: ' . basename($out));
+        }
+        $new = $names($in);
+        if (in_array('.htaccess', $new, true)) {
+            self::keepHosterBlocks($live . '/.htaccess', $in . '/.htaccess');
+        }
+        $old = array_filter(array_diff($names($live), $new), static fn ($n) => str_ends_with($n, '.php') && is_file($live . '/' . $n));
+        $done = [];
+        try {
+            foreach ($new as $n) {
+                $had = file_exists($live . '/' . $n);
+                if ($had && is_file($live . '/' . $n) && is_file($in . '/' . $n)) {
+                    if (!@copy($live . '/' . $n, $out . '/' . $n)) {
+                        throw new \RuntimeException('Sichern nicht möglich: ' . $n);
+                    }
+                } elseif ($had) {
+                    self::move($live . '/' . $n, $out . '/' . $n);
+                    $done[] = [$n, false];
+                }
+                // neue Änderungszeit, damit Webserver und OPcache den Wechsel bemerken – auch beim Zurücktauschen
+                is_file($in . '/' . $n) && @touch($in . '/' . $n);
+                self::move($in . '/' . $n, $live . '/' . $n);
+                $done[] = [$n, true];
+            }
+            foreach ($old as $n) {
+                self::move($live . '/' . $n, $out . '/' . $n);
+                $done[] = [$n, false];
+            }
+        } catch (\Throwable $e) {
+            $restored = true;
+            foreach (array_reverse($done) as [$n, $moved]) {
+                // Datei: Kopie zurückgeben, die alte überschreibt gleich danach atomar; Speicherplatz voll → umbenennen
+                $copied = $moved && is_file($live . '/' . $n) && file_exists($out . '/' . $n) && @copy($live . '/' . $n, $in . '/' . $n);
+                if ($moved && !$copied && !@rename($live . '/' . $n, $in . '/' . $n)) {
+                    $restored = false;
+                    continue;
+                }
+                if (file_exists($out . '/' . $n) && !is_dir($live . '/' . $n)) {
+                    $restored = @rename($out . '/' . $n, $live . '/' . $n) && $restored;
+                }
+            }
+            if (!$restored) { // Sicherung behalten: sie ist der einzige Rest des alten Stands
+                throw new \RuntimeException($e->getMessage(), self::NOT_RESTORED);
+            }
+            self::removeTree($out);
+            throw $e;
+        }
+        @rmdir($in);
+    }
+
+    /**
+     * cPanel trägt die gewählte PHP-Version und PHP-Einstellungen als markierte Blöcke in public/.htaccess ein.
+     * Ohne sie liefe EÜDOK nach dem Tausch mit der Standardversion des Servers → Blöcke in die neue Datei übernehmen.
+     */
+    private static function keepHosterBlocks(string $current, string $next): void
+    {
+        $re = '/^# (?:php -- )?BEGIN cPanel-generated .*?^# (?:php -- )?END cPanel-generated [^\r\n]*\R?/ms';
+        if (!is_file($current) || !preg_match_all($re, (string) file_get_contents($current), $m) || !$m[0]) {
+            return;
+        }
+        $text = rtrim((string) preg_replace($re, '', (string) file_get_contents($next)));
+        $blocks = implode("\n", array_map('rtrim', $m[0]));
+        if (@file_put_contents($next, $text . "\n\n" . $blocks . "\n") === false) {
+            throw new \RuntimeException('.htaccess nicht beschreibbar.');
+        }
     }
 
     private static function move(string $from, string $to): void
@@ -474,7 +590,8 @@ final class Updater
     {
         $url = absolute_url('login');
         $ch = curl_init($url);
-        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_USERAGENT => 'EUEDOK-Selbsttest']);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_USERAGENT => 'EUEDOK-Selbsttest',
+            CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS]);
         $body = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $err = curl_error($ch);
@@ -482,7 +599,8 @@ final class Updater
             Log::warning('update', 'selftest_unreachable', 'Selbsttest konnte die Seite nicht abrufen', ['url' => $url, 'error' => $err]);
             return null;
         }
-        $ok = $status === 200 && str_contains((string) $body, '<title>');
+        $ok = $status === 200 && str_contains((string) $body, '· EÜDOK</title>');
+        self::$lastTest = 'HTTP ' . $status . ($status === 200 && !$ok ? ', aber keine EÜDOK-Seite' : '');
         Log::info('update', 'selftest', $ok ? 'Selbsttest erfolgreich' : 'Selbsttest fehlgeschlagen', ['http' => $status, 'url' => $url]
             + ($ok ? [] : ['body' => mb_substr(trim((string) preg_replace('/\s+/', ' ', strip_tags((string) $body))), 0, 300)]));
         return $ok;
