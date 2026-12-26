@@ -45,12 +45,16 @@ final class MasterData
             $r = ['items' => self::active(Settings::masterData()['personnel']), 'source' => 'local', 'stale' => false, 'fetched_at' => null, 'error' => null];
         }
         $r['items'] = array_map([self::class, 'normalizePerson'], $r['items']); // auch alte Puffer ohne Felder
-        // alphabetisch nach Nachname, dann Vorname; Umlaute wie ihre Grundbuchstaben (Collator, sonst gefaltet)
-        $coll = class_exists('\Collator') ? new \Collator('de_DE') : null;
-        $fold = static fn (string $s): string => strtr(mb_strtolower($s), ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 'ss']);
-        $cmp = $coll ? static fn ($a, $b) => $coll->compare($a, $b) : static fn ($a, $b) => strcmp($fold($a), $fold($b));
-        usort($r['items'], static fn ($a, $b) => $cmp($a['lastname'], $b['lastname']) ?: $cmp($a['firstname'], $b['firstname']));
+        usort($r['items'], [self::class, 'comparePersons']);
         return self::$personnelCache = $r;
+    }
+
+    /** Alphabetisch nach Nachname, dann Vorname; Umlaute wie ihre Grundbuchstaben. */
+    public static function comparePersons(array $a, array $b): int
+    {
+        $a = self::normalizePerson($a);
+        $b = self::normalizePerson($b);
+        return Analysis::compareText($a['lastname'], $b['lastname']) ?: Analysis::compareText($a['firstname'], $b['firstname']);
     }
 
     public static function equipment(): array

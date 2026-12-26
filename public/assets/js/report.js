@@ -207,7 +207,7 @@
   /* ---------- Erstellt durch (QR) ---------- */
   var cb = $('f-created_by');
   if (cb) {
-    cfg.lists.personnel.items.slice().sort(function (a, b) { return a.name.localeCompare(b.name, 'de'); }).forEach(function (p) {
+    byName(cfg.lists.personnel.items).forEach(function (p) {
       var o = document.createElement('option'); o.value = p.id; o.textContent = p.name + ((nameCount[p.name] || 0) > 1 ? ' (' + (p.divera_id ? '#' + p.divera_id : p.id) + ')' : ''); cb.appendChild(o);
     });
     if (!data.created_by) {
@@ -334,6 +334,13 @@
   renderReportFields();
 
   /* ---------- Personal ---------- */
+  // Nur für die Anzeige: data.personnel bleibt in Antipp-Reihenfolge (autoLead nimmt die erste Person)
+  function byName(list) {
+    return list.slice().sort(function (a, b) {
+      var x = a.name.split(', '), y = b.name.split(', ');
+      return x[0].localeCompare(y[0], 'de') || (x[1] || '').localeCompare(y[1] || '', 'de');
+    });
+  }
   var search = '', showAll = false;
   function togglePerson(id, on) {
     var idx = -1;
@@ -421,7 +428,7 @@
     var pt = !!cfg.modules.person_times;
     if ($('people-swap')) $('people-swap').hidden = !(pt && data.personnel.length >= 2);
     var anyTime = pt && data.personnel.some(hasTime);
-    $('people-list').innerHTML = data.personnel.map(function (p) {
+    $('people-list').innerHTML = byName(data.personnel).map(function (p) {
       var f = cfg.fields.person.map(function (d) { return fieldControl(d, p.fields[d.id], 'person', p.id); }).join('');
       return '<div class="card pc"' + (timeIssue(p) ? ' data-req="ptime"' : '') + '><div class="hd"><div class="av2">' + esc(initials(p.name)) + '</div><b>' + personLabel(p) + (p.guest ? ' <span class="src">Gast</span>' : '') + '</b>' +
         (timeBtnOn(p, 'p') ? timeBtn(p, 'p', p.name) : '') + '<button type="button" class="x" data-person-remove="' + esc(p.id) + '" aria-label="' + esc(p.name) + ' entfernen">' + ic('x') + '</button></div>' + (timeMark(p, 'p') || (anyTime ? '<div class="ptq">ganze Zeit</div>' : '')) + f + '</div>';
@@ -567,8 +574,8 @@
     var rg = timeRange();
     if (!rg) return;
     var days = rangeDays(rg.s, rg.e);
-    var here = data.personnel.filter(function (p) { return !p.to; });
-    var gone = data.personnel.filter(function (p) { return !!p.to; });
+    var here = byName(data.personnel).filter(function (p) { return !p.to; });
+    var gone = byName(data.personnel).filter(function (p) { return !!p.to; });
     var st = {};
     here.forEach(function (p) { st[p.id] = 'stay'; });
     var touched = false; // „Gehen bis“ selbst bearbeitet → nicht mehr spiegeln
@@ -700,7 +707,7 @@
   if ($('lead-change')) {
     $('lead-change').addEventListener('click', function () {
       var mine = [cfg.me_person, data.created_by].filter(Boolean);
-      var list = data.personnel.filter(function (p) { return !p.guest; }).map(function (p) {
+      var list = byName(data.personnel).filter(function (p) { return !p.guest; }).map(function (p) {
         var note = mine.indexOf(p.id) > -1 ? '<small>' + (cfg.mode === 'qr' ? 'Ersteller' : 'angemeldet') + '</small>' : '';
         return '<button type="button" class="cand' + (p.id === data.lead ? ' on' : '') + '" data-pick="' + esc(p.id) + '"><b>' + personLabel(p) + '</b>' + note + '</button>';
       }).join('');

@@ -103,6 +103,18 @@ final class Reports
         return is_array($r) ? $r : null;
     }
 
+    /** Personal und Geräte alphabetisch, nur für die Ausgabe (gespeichert wird in der Reihenfolge des Antippens). */
+    public static function sortLists(array $r): array
+    {
+        if (!empty($r['personnel'])) {
+            usort($r['personnel'], [MasterData::class, 'comparePersons']);
+        }
+        if (!empty($r['equipment'])) {
+            usort($r['equipment'], static fn ($a, $b) => Analysis::compareText($a['label'], $b['label']));
+        }
+        return $r;
+    }
+
     /* ---------- Nummernvergabe ---------- */
 
     private static function numberFormat(array $type): string

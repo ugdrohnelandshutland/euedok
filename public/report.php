@@ -22,7 +22,7 @@ $edit = $report['status'] === 'draft' || isset($_GET['edit']);
 
 if (!$edit) {
     render('partials/head', ['title' => $number, 'nav' => 'reports']);
-    render('report-view', ['r' => $report, 'meta' => $meta]);
+    render('report-view', ['r' => Reports::sortLists($report), 'meta' => $meta]);
     render('partials/foot', ['nav' => 'reports']);
     exit;
 }

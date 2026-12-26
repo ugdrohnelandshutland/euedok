@@ -106,6 +106,7 @@ final class Pdf
      */
     public static function reportHtml(array $r): string
     {
+        $r = Reports::sortLists($r);
         $unit = Settings::unit();
         $defs = $r['field_definitions'] ?? [];
         $h = static fn ($s) => self::h($s);

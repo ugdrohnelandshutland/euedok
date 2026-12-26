@@ -149,7 +149,7 @@ final class Confirmations
     public static function people(array $r): array
     {
         $out = [];
-        foreach ($r['personnel'] as $p) {
+        foreach (Reports::sortLists($r)['personnel'] as $p) {
             if (!empty($p['guest'])) {
                 continue; // Gäste: keine Bestätigung
             }
