@@ -57,6 +57,7 @@ Einheitsdaten, Zugangsdaten und Server-Adressen stehen nie im Repository.
 | Divera247 – Einsatzdaten | Optional, sauber getrennt: **Einsatz** ← Divera-**Alarme**, **Übung** ← Divera-**Termine** der letzten 24 h; gefundene Daten inkl. Personal (Rückmeldung bzw. Zusage) werden nach Rückfrage übernommen – auch über den QR-Zugang (siehe Abschnitt 7c) |
 | Divera247 – Personal | Optional einschaltbar: Personalliste wird **live** aus Divera247 abgerufen statt in EÜDOK gepflegt – kein Sync, keine doppelte Pflege (siehe Abschnitt 7c) |
 | Fahrzeuge | Optionales Modul: eingesetzte Fahrzeuge erfassen, je Fahrzeug **optionale Zusatzfelder** (konfigurierbar; Beispiel: nur „Kilometer“ = gefahrene km); Fahrzeugquelle wie beim Personal: **EÜDOK-Liste oder Divera247 live**; erscheint auch im PDF (siehe Abschnitt 7d) |
+| Zusatzprotokolle | **Geplant, nicht umgesetzt, zurückgestellt:** vorhandene PDF-Formulare aus einem abgeschlossenen Bericht ausfüllen (siehe Abschnitt 7f) |
 | Gestaltung | Eigenständige Gestaltung: Navy/Teal, Schemata „Tag“ und „Nacht“, Systemschriften, einheitliche Radien, Linien und Wortmarke (siehe Abschnitt 3a) |
 
 ## 3. Bedienkonzept – schnell und einfach
@@ -725,6 +726,111 @@ Personalquelle · Fahrzeugquelle · Divera-Abfrage über QR an/aus · Testabruf-
   werden beim Hochladen abgelehnt – in Word „PDF/A-kompatibel“ aktivieren oder als PDF 1.4
   speichern.
 
+## 7f. Zusatzprotokolle (geplant, NICHT umgesetzt)
+
+> **Stand 26.12.2026: nur Konzept, kein Code vorhanden.** Bewusst zurückgestellt, zuerst kommen
+> andere Änderungen. Umsetzung erst nach ausdrücklicher Freigabe.
+
+**Ziel:** Aus einem abgeschlossenen Einsatz- oder Übungsbericht ein vorhandenes PDF-Formular
+ausfüllen (Beispiel: „Protokoll zum DEFI-Einsatz“ des Ärztlichen Leiters Rettungsdienst). Bekannte
+Angaben kommen aus dem Bericht, fehlende werden beim Ausfüllen abgefragt.
+
+### Entschieden
+
+| Thema | Entscheidung |
+|---|---|
+| Name | „Zusatzprotokolle“; Knopf im Bericht „Protokoll erstellen“. Nur „Protokolle“ geht nicht, so heißt in den Einstellungen schon der Bereich der Systemprotokolle |
+| Ergebnis | Das **Original-PDF wird ausgefüllt**, nicht nachgebaut. Es darf nicht auffallen, dass EÜDOK es erzeugt hat |
+| Ausfüllen | Eigene Seite mit Live-Vorschau, kein Pop-up (am Handy zu eng) |
+| Bericht | Bleibt unverändert; Änderungen gelten nur für das Protokoll |
+| Weitergabe | Download und Mail **per Knopf**, nie automatisch. Empfänger je Vorlage hinterlegt, vor dem Senden änderbar |
+| Recht | Eigenes Recht „Zusatzprotokolle“ für Erstellen und Ansehen, je Zugang einzeln vergeben; Admins immer |
+| Korrektur | Angaben werden wieder geladen, Speichern erzeugt eine **neue Fassung**; alte bleiben erhalten |
+| Unterschrift | Vorerst keine |
+
+### Bedienung
+
+1. **Bericht** (nur abgeschlossen): Knopf „Protokoll erstellen“ neben „Einsatzbestätigungen“ öffnet
+   die Auswahl der Vorlagen, die für diese Berichtsart freigegeben sind.
+2. **Ausfüllen:** Kopf mit Rücksprung zum Bericht, Name der Vorlage, Thema und Zeitraum.
+   - Karte „Bitte ergänzen“ zuerst, mit Zähler („6 offen“ / „vollständig“); Pflichtfelder mit Stern.
+   - Karte „Aus dem Bericht übernommen“ darunter; alles änderbar.
+   - Eingaben je Art: Text, mehrzeilig, Datum, Uhrzeit; Auswahl als Chips (erneutes Antippen hebt auf).
+   - PC und Tablet: Vorschau rechts, bleibt beim Scrollen stehen und füllt sich live. Offene
+     Pflichtfelder sind orange umrandet, das aktive Feld in Teal. Klick auf ein Feld springt zur Eingabe.
+   - Handy: feste Leiste unten mit „Vorschau“ (öffnet die PDF-Ansicht) und „Protokoll erstellen“.
+   - Fehlen Pflichtangaben: Meldung mit Anzahl, Felder rot markiert, Sprung zum ersten Feld.
+3. **Fertig:** zurück im Bericht mit Erfolgsmeldung. Karte „Zusatzprotokolle (n)“ listet jede Fassung
+   mit Zeit, Ersteller und Versandstatus. Neueste Fassung: „PDF“, „Senden“, „Korrigieren“; ältere nur „PDF“.
+4. **Senden:** Dialog mit Empfänger, Betreff und Anhangname, dazu der Hinweis auf Gesundheitsangaben.
+
+### Einstellungen → Zusatzprotokolle
+
+Bereich unter „Versand & Anbindung“, nach „Einsatzbestätigung“; mehrere Vorlagen möglich.
+
+- **Je Vorlage:** Bezeichnung, verfügbar bei (Einsätzen / Übungen / beidem), Empfänger; PDF austauschen,
+  entfernen; Anzeige von Dateiname, Seitenzahl und Anzahl erkannter Felder.
+- **Felder zuordnen:** links die Feldliste, rechts die Vorlage. Das gewählte Feld wird auf der Vorlage
+  umrandet, Klick auf der Vorlage wählt die Zeile. Am Handy steht die Vorlage über der Liste.
+- **Je Feld:** *Bezeichnung* (die Namen im PDF sind oft unbrauchbar, z. B. „Text2“) · *Art* (Text,
+  Mehrzeilig, Datum, Uhrzeit, Auswahl) · *Inhalt* (Wert aus dem Bericht, fester Text, beim Ausfüllen,
+  leer lassen) · *Pflicht*.
+- Ankreuzkästchen einer Zeile schlägt EÜDOK als **eine Auswahl** vor; die Gruppen im PDF selbst sind
+  dafür nicht verlässlich. Die Beschriftung der Möglichkeiten wird von Hand eingetragen.
+
+### Beispiel Defi-Protokoll (1 Seite, 28 Felder: 14 Text, 14 Kästchen)
+
+| Inhalt | Felder |
+|---|---|
+| Aus dem Bericht | Einsatzdatum, Einsatzende |
+| Aus dem Bericht, bitte prüfen | Alarmierung (aus „Beginn“), Einsatzort und Einsatzstraße (im Bericht nur ein gemeinsames Feld „Ort“), Ausrücken (falls Fahrzeugzeiten vorhanden), Kurzbeschreibung (aus den Maßnahmen) |
+| Fester Text | Kontaktdaten der Feuerwehr |
+| Beim Ausfüllen, Pflicht (Vorschlag) | Einsatzschlagwort, Feuerwehr am Einsatzort, Laienreanimation, Erstdiagnose AED, ersteintreffendes Rettungsmittel, Einsatzklar am Einsatzort |
+| Beim Ausfüllen, freiwillig | Bemerkungen / Fragen an den ÄLRD |
+| Leer lassen | Eintreffzeit erstes Rettungsmittel, Patientennummer, Zielklinik („Wird vom ÄLRD eruiert!“) |
+
+### Technik: Original-PDF ausfüllen
+
+Am Defi-Formular mit PHP und den vorhandenen Bibliotheken erprobt (26.12.2026):
+
+- **Inkrementelles Update:** Die Bytes des Originals bleiben unverändert, angehängt werden nur geänderte
+  Formularfelder samt Querverweistabelle. Lesen der Objekte mit dem FPDI-Parser, keine neue Bibliothek.
+- **Text:** Wert (`/V`) und eigene Darstellung (`/AP`) in der Schrift, die das Formular vorgibt
+  (dort Helvetica). 12 pt, bei Platzmangel schrittweise bis 6 pt; mehrzeilig mit Umbruch.
+  Hintergrund und Rahmen eines Felds (`/MK`) müssen mitgezeichnet werden, sonst fehlen sie.
+- **Kästchen:** nur auf den vorhandenen Ein-Zustand schalten (`/AS`, `/V`). Der Haken ist dann der des
+  Originals und kann je nach Kästchen leicht anders aussehen.
+- Ausgefüllte Felder werden schreibgeschützt (`/Ff`).
+- **Nicht über FPDI importieren:** Dabei gehen die Formularfelder verloren.
+- **PDFs ohne Formularfelder:** Ausweichweg wie bei den Einsatzbestätigungen (Abschnitt 7e), Positionen
+  in mm und Text auf die importierte Seite. Noch nicht für Zusatzprotokolle erprobt.
+- **Einschränkung** wie in 7e: PDFs mit komprimierten Querverweisen/Objekt-Streams werden abgelehnt.
+- **Vorlage muss leer sein:** Überschriebene Altwerte bleiben beim inkrementellen Update in der Datei
+  auslesbar. Beim Hochladen auf vorbelegte Felder prüfen und warnen.
+
+### Datenschutz
+
+- Protokolle können Gesundheitsangaben enthalten. PDF **und** gespeicherte Eingaben (nötig für
+  „Korrigieren“) liegen geschützt beim Bericht und sind nur mit dem Recht abrufbar.
+- Eingaben gehören nicht in Systemprotokolle, Berichts-JSON oder den automatischen Mailversand.
+- Vorlagen liegen nur in `data/templates/`, nie im Repo.
+
+### Noch offen
+
+- Rückmeldung des Kollegen zum Konzept-PDF
+- Darf das Defi-Protokoll mit Gesundheitsangaben per normaler Mail verschickt werden?
+- Welche Angaben sind im Defi-Protokoll wirklich Pflicht? Welche weiteren Formulare kommen dazu?
+- Prüfung eines ausgefüllten PDFs in Adobe Reader (bisher nur zwei andere Anzeigeprogramme)
+- Zeichen außerhalb von Windows-1252 im Formulartext; Text, der auch mit 6 pt nicht passt
+- Ob der ZIP-Export Zusatzprotokolle enthält (dann nur mit dem Recht)
+- Einstellungen am Handy: Auswahltexte bei „Art“ und „Inhalt“ sind im Entwurf teils abgeschnitten
+
+### Entwürfe (nur lokal, nicht im Repo)
+
+- `design/EUEDOK-Konzept-Zusatzprotokolle.pdf` – Konzept mit Screenshots für die Kollegen
+- `design/zusatzprotokolle/Entwurf-Zusatzprotokolle.html` – klickbarer Entwurf mit dem echten CSS
+- `design/zusatzprotokolle/pdf-ausfuellen-probe.php` – Machbarkeitsprobe zum Ausfüllen des Originals
+
 ## 8. Ablage auf dem Server
 
 ```
@@ -1067,11 +1173,12 @@ Installationsanleitung (Quellcode und Releases sind bereits öffentlich)
 
 **Stufe 3 – optional**
 Anhänge (Fotos, Flug-Logs) · Import alter Berichte · Ablage der PDFs in Nextcloud
-(WebDAV) · Standort per GPS übernehmen
+(WebDAV) · Standort per GPS übernehmen · Zusatzprotokolle (Abschnitt 7f, Konzept fertig, zurückgestellt)
 
 ## 12. Offene Punkte
 
 - **Auswertungen** (Abschnitt 6): umgesetzt; Rückmeldung der Kollegen abwarten
+- **Zusatzprotokolle** (Abschnitt 7f): nicht umgesetzt, zurückgestellt; offene Fragen dort
 
 **Später nachzureichen:**
 - Logo (zum Release, Stufe 2)
