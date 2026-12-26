@@ -13,7 +13,7 @@
     }).catch(function (e) { lib = null; throw e; }));
   }
 
-  function render(box, src) {
+  function render(box, src, onPages) {
     var zoom = 1, doc = null, task = null, dead = false, gen = 0, resizeTimer, lastW = 0;
     var pages = [];
     var state = document.createElement('p');
@@ -59,7 +59,8 @@
       c.style.height = el.style.height;
       p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () {
         if (dead || el._done !== gen) return;
-        el.replaceChildren(c);
+        var prev = el.querySelector('canvas');
+        if (prev) prev.replaceWith(c); else el.prepend(c); // Feldrahmen über der Seite (Zusatzprotokolle) bleiben
         state.hidden = true;
       }).catch(function () { if (!dead) { el._done = 0; if (!state.hidden) fail('Die Seite konnte nicht dargestellt werden.'); } });
     }
@@ -74,7 +75,7 @@
         el._scale = lastW / base.width * zoom;
         el.style.width = Math.floor(base.width * el._scale) + 'px';
         el.style.height = Math.floor(base.height * el._scale) + 'px';
-        var old = el.firstChild;
+        var old = el.querySelector('canvas');
         if (old) { old.style.width = el.style.width; old.style.height = el.style.height; }
         if (io) { io.unobserve(el); io.observe(el); } else { renderPage(el); }
       });
@@ -112,6 +113,7 @@
         pages.push(el);
       });
       layout();
+      if (onPages) onPages(pages);
     }).catch(function () {
       if (!dead) fail('Das PDF konnte nicht geladen werden.');
     });

@@ -383,6 +383,21 @@ final class Confirmations
             $m->WriteHTML(self::fallbackHtml($vars, $title));
             return $m->Output('', \Mpdf\Output\Destination::STRING_RETURN);
         }
+        return self::stamp($tpl, $title, static function (Mpdf $m, int $i, array $size) use ($c, $vars, $grid): void {
+            if ($grid) {
+                self::grid($m, (float) $size['width'], (float) $size['height']);
+            }
+            foreach ($c['fields'] as $f) {
+                if ((int) $f['page'] === $i) {
+                    self::field($m, $f, strtr((string) $f['text'], $vars));
+                }
+            }
+        });
+    }
+
+    /** Jede Seite der Vorlage importieren und per $draw($mpdf, Seite, Größe) beschriften (auch für Zusatzprotokolle). */
+    public static function stamp(string $tpl, string $title, callable $draw): string
+    {
         $m = Pdf::make(['margin_left' => 0, 'margin_right' => 0, 'margin_top' => 0, 'margin_bottom' => 0, 'margin_header' => 0, 'margin_footer' => 0]);
         $m->SetTitle($title);
         $m->SetAutoPageBreak(false);
@@ -394,21 +409,15 @@ final class Confirmations
             $landscape = $size['width'] > $size['height'];
             $m->AddPageByArray(['orientation' => $landscape ? 'L' : 'P', 'sheet-size' => [min($size['width'], $size['height']), max($size['width'], $size['height'])]]);
             $m->useTemplate($id);
-            if ($grid) {
-                self::grid($m, (float) $size['width'], (float) $size['height']);
-            }
-            foreach ($c['fields'] as $f) {
-                if ((int) $f['page'] === $i) {
-                    self::field($m, $f, strtr((string) $f['text'], $vars));
-                }
-            }
+            $draw($m, $i, $size);
         }
         return $m->Output('', \Mpdf\Output\Destination::STRING_RETURN);
     }
 
-    private static function field(Mpdf $m, array $f, string $text): void
+    public static function field(Mpdf $m, array $f, string $text): void
     {
-        $text = trim((string) preg_replace('/\s+/u', ' ', $text));
+        // mehrzeilige Felder behalten eigene Zeilenumbrüche
+        $text = trim((string) preg_replace((int) $f['lines'] > 1 ? '/[^\S\n]+/u' : '/\s+/u', ' ', $text));
         if ($text === '') {
             return;
         }
@@ -425,7 +434,13 @@ final class Confirmations
             }
             $lines = [$w > 0 ? self::cut($m, $text, $w) : $text];
         } else {
-            $lines = self::wrap($m, $text, $w > 0 ? $w : 1000.0, (int) $f['lines']);
+            $lines = [];
+            foreach (explode("\n", $text) as $para) {
+                $rest = (int) $f['lines'] - count($lines);
+                if ($rest > 0) {
+                    $lines = array_merge($lines, self::wrap($m, trim($para), $w > 0 ? $w : 1000.0, $rest));
+                }
+            }
         }
         $lh = $size * 0.3528 * 1.25; // Zeilenhöhe in mm
         foreach ($lines as $n => $line) {
@@ -435,6 +450,21 @@ final class Confirmations
             $m->SetXY($x, (float) $f['y'] + $n * $lh);
             $m->Cell($lw, $lh, $line, 0, 0, $align);
         }
+    }
+
+    /** Passt der Text ungekürzt in Breite und Zeilenzahl des Felds? (Schrift muss gesetzt sein) */
+    public static function fits(Mpdf $m, string $text, float $w, int $max): bool
+    {
+        $count = 0;
+        foreach (explode("\n", trim($text)) as $para) {
+            foreach (explode(' ', $para) as $word) {
+                if ($m->GetStringWidth($word) > $w) {
+                    return false;
+                }
+            }
+            $count += count(self::wrap($m, trim($para), $w, PHP_INT_MAX));
+        }
+        return $count <= $max;
     }
 
     /** Wortweise umbrechen; mehr als $max Zeilen → letzte Zeile mit „…“ gekürzt. */

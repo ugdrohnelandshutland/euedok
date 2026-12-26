@@ -31,8 +31,23 @@ $cases = [
 
 // Divera-Statusprotokoll (neueste zuerst, wie Divera liefert): Status 3 = ausgerückt, erster Status 2 danach = eingerückt
 $log = static fn (array $rows) => array_map(static fn ($r) => ['id' => 1, 'status_id' => $r[0], 'status_note' => '', 'ts' => strtotime('2026-12-03T' . $r[1])], $rows);
-$sl = static fn (array $rows, ?string $end = '2026-12-03T23:10', bool $full = false, ?string $until = null) => Divera::timesFromStatusLog($log($rows), $s, $end, $full, $until ? strtotime('2026-12-03T' . $until) : null);
+$raw = static fn (array $rows, ?string $end = '2026-12-03T23:10', bool $full = false, ?string $until = null) => Divera::timesFromStatusLog($log($rows), $s, $end, $full, $until ? strtotime('2026-12-03T' . $until) : null);
+$sl = static fn (...$a) => array_diff_key($raw(...$a), ['status_times' => 1]);
+// Statuszeiten im Hintergrund, verkürzt auf HH:MM
+$st = static fn (...$a) => array_map(static fn ($t) => substr($t, 11), $raw(...$a)['status_times']);
+$veh4 = static fn (array $t, array $v = []) => array_keys(Reports::plausibleStatusTimes($v + ['status_times' => array_map(static fn ($x) => '2026-12-03T' . $x, $t)], $s, $e));
 $cases += [
+    'Status: alle drei Zeiten' => $st([[2, '20:41'], [1, '20:38'], [4, '19:23'], [3, '18:52']]) === ['departed' => '18:52', 'arrived' => '19:23', 'clear' => '20:38'],
+    'Status: Ausrücken in der Alarmminute und kurz davor = Beginn' => $st([[3, '18:30']]) === ['departed' => '18:30'] && $st([[3, '18:27']]) === ['departed' => '18:30'],
+    'Status: ohne 4 kein einsatzklar' => $st([[2, '20:41'], [1, '20:38'], [3, '18:52']]) === ['departed' => '18:52'],
+    'Status: nur 4 → kein Ausrücken erfunden' => $st([[2, '20:28'], [4, '19:35']]) === ['arrived' => '19:35'],
+    'Status: erste Ankunft, letztes einsatzklar' => $st([[2, '21:00'], [1, '20:30'], [4, '20:00'], [1, '19:50'], [4, '19:20'], [3, '19:00']]) === ['departed' => '19:00', 'arrived' => '19:20', 'clear' => '20:30'],
+    'Status: Folgeeinsatz ohne Einrücken zählt nicht' => $st([[2, '22:30'], [1, '22:00'], [4, '21:20'], [3, '21:00'], [1, '20:30'], [4, '19:20'], [3, '19:00']])['clear'] === '20:30',
+    'Status: 3 und 4 in derselben Minute → Ankunft verworfen' => $st([[4, '19:00:40'], [3, '19:00:10']]) === ['departed' => '19:00'],
+    'Status: nach Berichtsende verworfen' => $st([[1, '23:30'], [4, '19:20'], [3, '19:00']]) === ['departed' => '19:00', 'arrived' => '19:20'],
+    'Status: kein Fahrzeug beteiligt → leer' => $st([[1, '20:20']]) === [],
+    'Statuszeiten passen zu Handzeiten' => $veh4(['arrived' => '19:20', 'clear' => '20:30'], ['from' => '2026-12-03T19:30']) === ['clear'] && $veh4(['arrived' => '19:20', 'clear' => '20:30'], ['to' => '2026-12-03T20:00']) === ['arrived'],
+    'Statuszeiten in falscher Folge verworfen' => $veh4(['arrived' => '20:30', 'clear' => '19:20']) === ['arrived'],
     'Divera: 3 → 4 → 1 → 2' => $sl([[2, '20:41:56'], [1, '20:38:30'], [4, '19:23:23'], [3, '18:52:48']]) === ['from' => '2026-12-03T18:52', 'to' => '2026-12-03T20:41', 'note' => null, 'involved' => true],
     'Divera: erster Status 2 zählt, späterer Einsatz nicht' => $sl([[2, '22:30'], [3, '22:00'], [2, '20:00'], [3, '19:00']])['to'] === '2026-12-03T20:00',
     'Divera: Ausrücken vor Beginn bleibt leer' => $sl([[2, '20:00'], [3, '18:27']]) === ['from' => null, 'to' => '2026-12-03T20:00', 'note' => null, 'involved' => true],
@@ -69,6 +84,7 @@ if (\Euedok\Settings::moduleOn('vehicles')) {
     $cases += [
         'Merker bleibt erhalten' => $flag([['id' => 'x-test-a', 'status_added' => true], ['id' => 'x-test-b']]) === ['x-test-a'],
         'Merker weg nach Abwählen/Anhaken' => $flag([['id' => 'x-test-a']]) === [],
+        'Statuszeiten überstehen das Speichern, Unbekanntes nicht' => Reports::applyInput($known, ['vehicles' => [['id' => 'x-test-a', 'status_times' => ['arrived' => '2026-12-03T19:20', 'clear' => 'x', 'boese' => '2026-12-03T19:20']], ['id' => 'x-test-b', 'status_times' => 'x']]])['vehicles'][0]['status_times'] === ['arrived' => '2026-12-03T19:20'],
         'Merker nicht vom Formular erfindbar' => $flag([['id' => 'x-test-b', 'status_added' => true]]) === [],
     ];
 }

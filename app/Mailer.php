@@ -45,13 +45,13 @@ final class Mailer
     }
 
     /** @return array{success: bool, to: array, error?: string} */
-    private static function deliver(PHPMailer $mail, array $to): array
+    private static function deliver(PHPMailer $mail, array $to, bool $private = false): array
     {
         $m = Settings::mail();
         $ctx = [
             'to' => $to,
             'cc' => array_column($mail->getCcAddresses(), 0),
-            'subject' => $mail->Subject,
+            'subject' => $private ? '(nicht protokolliert)' : $mail->Subject,
             'transport' => $m['transport'],
             'host' => $m['transport'] === 'smtp' ? $m['smtp_host'] . ':' . $m['smtp_port'] . ' (' . $m['smtp_security'] . ')' : null,
             'attachments' => array_map(static fn ($a) => $a[2], $mail->getAttachments()),
@@ -87,7 +87,7 @@ final class Mailer
             $err = $mail->ErrorInfo ?: $e->getMessage();
             Log::error('mail', 'failed', $err, $ctx + [
                 'ms' => (int) round((microtime(true) - $t0) * 1000),
-                'smtp_transcript' => array_slice($transcript, -40),
+                'smtp_transcript' => $private ? [] : array_slice($transcript, -40),
             ]);
             return ['success' => false, 'to' => $to, 'error' => $err];
         }
@@ -146,8 +146,11 @@ final class Mailer
         return self::deliver($mail, $m['recipients']);
     }
 
-    /** @param array<string,string> $attachments Dateipfad => Anzeigename (nur PDF) */
-    public static function sendText(array $to, string $subject, string $body, array $cc = [], array $attachments = []): array
+    /**
+     * @param array<string,string> $attachments Dateipfad => Anzeigename (nur PDF)
+     * @param bool $private Betreff und SMTP-Mitschnitt nicht protokollieren (Gesundheitsangaben)
+     */
+    public static function sendText(array $to, string $subject, string $body, array $cc = [], array $attachments = [], bool $private = false): array
     {
         try {
             $mail = self::make();
@@ -160,9 +163,9 @@ final class Mailer
                 $mail->addAttachment($file, $name, PHPMailer::ENCODING_BASE64, 'application/pdf');
             }
         } catch (MailException $e) {
-            Log::error('mail', 'prepare_failed', $e->getMessage(), ['subject' => $subject]);
+            Log::error('mail', 'prepare_failed', $e->getMessage(), ['subject' => $private ? '(nicht protokolliert)' : $subject]);
             return ['success' => false, 'to' => $to, 'error' => $e->getMessage()];
         }
-        return self::deliver($mail, $to);
+        return self::deliver($mail, $to, $private);
     }
 }

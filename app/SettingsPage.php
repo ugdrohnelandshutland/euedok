@@ -20,6 +20,7 @@ final class SettingsPage
         'alerts' => ['Alarmierung', 'radio', 'Stammdaten'],
         'mail' => ['Mailversand', 'mail', 'Versand & Anbindung'],
         'confirmation' => ['Einsatzbestätigung', 'send', 'Versand & Anbindung'],
+        'supplements' => ['Zusatzprotokolle', 'file', 'Versand & Anbindung'],
         'divera' => ['Divera247', 'radio', 'Versand & Anbindung'],
         'users' => ['Zugänge', 'user', 'Zugang & System'],
         'qr' => ['QR-Zugänge', 'qr', 'Zugang & System'],
@@ -67,6 +68,7 @@ final class SettingsPage
             'alerts' => self::saveList('alert_sources', 'label', [], 'Alarmierungsquellen'),
             'mail' => self::saveMail(),
             'confirmation' => self::saveConfirmation(),
+            'supplements' => self::saveSupplements(),
             'divera' => self::saveDivera(),
             'users' => self::saveUsers(),
             'logs' => self::saveLogLevel(),
@@ -404,6 +406,38 @@ final class SettingsPage
     /** Vorlage hochladen (zusätzlich zu den vorhandenen): max. 5 MB, beginnt mit %PDF, FPDI muss sie lesen können. */
     public static function uploadConfirmationTemplate(): string
     {
+        $up = self::checkUpload();
+        if (is_string($up)) {
+            return $up;
+        }
+        [$tmp, $name] = $up;
+        try {
+            $pages = Confirmations::templatePages($tmp);
+        } catch (\Throwable $e) {
+            Log::warning('settings', 'template_rejected', 'Vorlage nicht lesbar: ' . $e->getMessage(), ['name' => $name]);
+            return 'Vorlage nicht gespeichert: Vorlage kann nicht gelesen werden. Bitte in Word beim PDF-Export ‚PDF/A-kompatibel‘ aktivieren oder als PDF 1.4 speichern.';
+        }
+        $id = 'v' . bin2hex(random_bytes(4));
+        $file = 'templates/einsatzbestaetigung_' . $id . '.pdf';
+        $target = Storage::path($file);
+        Storage::ensureDir(dirname($target));
+        if (!move_uploaded_file($tmp, $target)) {
+            return 'Vorlage nicht gespeichert: Datei konnte nicht abgelegt werden.';
+        }
+        $label = mb_substr(trim(post_str('label')) ?: (string) preg_replace('/\.pdf$/i', '', $name), 0, 80);
+        $c = Confirmations::config();
+        $c['templates'][] = ['id' => $id, 'label' => $label, 'file' => $file, 'name' => $name, 'pages' => $pages, 'uploaded_at' => now_iso()];
+        $c['default_template'] = $c['default_template'] ?: $id;
+        Settings::save('confirmation', $c, 'Einsatzbestätigung: Vorlage „' . $label . '“ hochgeladen (' . $name . ', ' . $pages . ' S.)');
+        return 'Vorlage „' . $label . '“ gespeichert (' . $pages . ($pages === 1 ? ' Seite' : ' Seiten') . ').';
+    }
+
+    /**
+     * Upload-Grenze und PDF-Prüfung für Vorlagen.
+     * @return array{0: string, 1: string}|string [temporäre Datei, Originalname] oder Fehlermeldung
+     */
+    private static function checkUpload(): array|string
+    {
         $f = $_FILES['template'] ?? null;
         $err = is_array($f) ? (int) ($f['error'] ?? UPLOAD_ERR_NO_FILE) : UPLOAD_ERR_NO_FILE;
         if (in_array($err, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || ($err === UPLOAD_ERR_OK && (int) $f['size'] > Confirmations::MAX_UPLOAD)) {
@@ -417,26 +451,181 @@ final class SettingsPage
         if (!str_starts_with((string) file_get_contents($tmp, false, null, 0, 5), '%PDF-') || $mime !== 'application/pdf') {
             return 'Vorlage nicht gespeichert: Die Datei ist kein PDF.';
         }
-        try {
-            $pages = Confirmations::templatePages($tmp);
-        } catch (\Throwable $e) {
-            Log::warning('settings', 'template_rejected', 'Vorlage nicht lesbar: ' . $e->getMessage(), ['name' => mb_substr((string) $f['name'], 0, 120)]);
-            return 'Vorlage nicht gespeichert: Vorlage kann nicht gelesen werden. Bitte in Word beim PDF-Export ‚PDF/A-kompatibel‘ aktivieren oder als PDF 1.4 speichern.';
+        return [$tmp, mb_substr(basename((string) $f['name']), 0, 120)];
+    }
+
+    /** Neue Vorlage oder (mit id) PDF austauschen; dabei Zuordnungen so weit wie eindeutig übernehmen. */
+    public static function uploadSupplementTemplate(): string
+    {
+        $up = self::checkUpload();
+        if (is_string($up)) {
+            return $up;
         }
-        $id = 'v' . bin2hex(random_bytes(4));
-        $file = 'templates/einsatzbestaetigung_' . $id . '.pdf';
-        $target = Storage::path($file);
-        Storage::ensureDir(dirname($target));
-        if (!move_uploaded_file($tmp, $target)) {
+        [$tmp, $name] = $up;
+        $raw = (string) file_get_contents($tmp);
+        try {
+            $info = PdfForm::read($raw);
+            if (!$info['elements']) {
+                Confirmations::templatePages($tmp); // ohne Formularfelder muss FPDI die Seiten importieren können
+            }
+        } catch (PdfFormException $e) {
+            Log::warning('settings', 'template_rejected', 'Vorlage abgelehnt: ' . $e->getMessage(), ['name' => $name]);
+            return 'Vorlage nicht gespeichert: ' . $e->getMessage();
+        } catch (\Throwable $e) {
+            Log::warning('settings', 'template_rejected', 'Vorlage nicht lesbar', ['name' => $name]);
+            return 'Vorlage nicht gespeichert: Die PDF-Datei kann nicht gelesen werden.';
+        }
+        $c = Settings::get('supplements');
+        $index = null;
+        foreach ($c['templates'] as $i => $t) {
+            if ($t['id'] === post_str('id')) {
+                $index = $i;
+            }
+        }
+        $old = $index === null ? null : $c['templates'][$index];
+        $id = $old['id'] ?? 'z' . bin2hex(random_bytes(4));
+        $file = 'templates/zusatzprotokoll_' . $id . '_' . bin2hex(random_bytes(3)) . '.pdf';
+        Storage::ensureDir(dirname(Storage::path($file)));
+        if (!move_uploaded_file($tmp, Storage::path($file))) {
             return 'Vorlage nicht gespeichert: Datei konnte nicht abgelegt werden.';
         }
-        $name = mb_substr(basename((string) $f['name']), 0, 120);
-        $label = mb_substr(trim(post_str('label')) ?: (string) preg_replace('/\.pdf$/i', '', $name), 0, 80);
-        $c = Confirmations::config();
-        $c['templates'][] = ['id' => $id, 'label' => $label, 'file' => $file, 'name' => $name, 'pages' => $pages, 'uploaded_at' => now_iso()];
-        $c['default_template'] = $c['default_template'] ?: $id;
-        Settings::save('confirmation', $c, 'Einsatzbestätigung: Vorlage „' . $label . '“ hochgeladen (' . $name . ', ' . $pages . ' S.)');
-        return 'Vorlage „' . $label . '“ gespeichert (' . $pages . ($pages === 1 ? ' Seite' : ' Seiten') . ').';
+        $label = $old['label'] ?? mb_substr(trim(post_str('label')) ?: (string) preg_replace('/\.pdf$/i', '', $name), 0, 80);
+        $tpl = [
+            'id' => $id,
+            'label' => $label,
+            'available' => $old['available'] ?? 'incident',
+            'recipient' => $old['recipient'] ?? '',
+            'file' => $file,
+            'name' => $name,
+            'uploaded_at' => now_iso(),
+            'pages' => $info['pages'],
+            'elements' => $info['elements'],
+            'fields' => $old ? Supplements::remapFields($old['elements'], $old['fields'], $info['elements']) : Supplements::suggestFields($info['elements']),
+        ];
+        $c['templates'][$index ?? count($c['templates'])] = $tpl;
+        Settings::save('supplements', $c, 'Zusatzprotokolle: Vorlage „' . $label . '“ ' . ($old ? 'ausgetauscht' : 'hochgeladen') . ' (' . $name . ')');
+        if ($old) {
+            @unlink(Storage::path($old['file']));
+        }
+        $_SESSION['supp_template'] = $id;
+        $n = count($info['elements']);
+        $msg = 'Vorlage „' . $label . '“ gespeichert (' . ($n ? $n . ' Felder erkannt' : 'keine Formularfelder – bitte Felder von Hand anlegen') . ').';
+        $pre = count(array_filter($info['elements'], static fn ($e) => $e['prefilled']));
+        if ($pre) {
+            $msg .= ' Achtung: ' . $pre . ($pre === 1 ? ' Feld ist' : ' Felder sind') . ' bereits ausgefüllt. Diese alten Werte bleiben im fertigen PDF auslesbar, auch wenn sie überschrieben werden. Am besten eine leere Vorlage hochladen.';
+        }
+        return $msg;
+    }
+
+    public static function removeSupplementTemplate(): string
+    {
+        $c = Settings::get('supplements');
+        foreach ($c['templates'] as $i => $t) {
+            if ($t['id'] === post_str('id')) {
+                array_splice($c['templates'], $i, 1);
+                @unlink(Storage::path($t['file']));
+                Settings::save('supplements', $c, 'Zusatzprotokolle: Vorlage „' . $t['label'] . '“ entfernt');
+                return 'Vorlage „' . $t['label'] . '“ entfernt. Bereits erstellte Protokolle bleiben erhalten.';
+            }
+        }
+        return 'Vorlage nicht gefunden – nichts entfernt.';
+    }
+
+    private static function saveSupplements(): string
+    {
+        $c = Settings::get('supplements');
+        $old = $c;
+        foreach ($c['templates'] as $i => $t) {
+            if ($t['id'] !== post_str('id')) {
+                continue;
+            }
+            $rcpt = preg_split('/[\s,;]+/', post_str('recipient'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            foreach ($rcpt as $a) {
+                if (!filter_var($a, FILTER_VALIDATE_EMAIL)) {
+                    return 'Zusatzprotokolle nicht gespeichert: Ungültige Empfängeradresse „' . mb_substr($a, 0, 120) . '“.';
+                }
+            }
+            $t['label'] = mb_substr(post_str('label'), 0, 80) ?: $t['label'];
+            $t['available'] = isset(Supplements::AVAILABLE[post_str('available')]) ? post_str('available') : $t['available'];
+            $t['recipient'] = implode(', ', $rcpt);
+            [$t['fields'], $unsent] = self::supplementFields($t);
+            $c['templates'][$i] = $t;
+            $_SESSION['supp_template'] = $t['id'];
+            Settings::save('supplements', $c, 'Zusatzprotokolle: ' . $t['label'] . ' – ' . self::diff($old['templates'][$i], $t));
+            return $unsent ? 'Änderungen an ' . $unsent . ' Feldern nicht gespeichert, sie bleiben wie bisher: Der Server nimmt nur ' . ini_get('max_input_vars') . ' Angaben auf einmal an (PHP-Einstellung max_input_vars). Alles andere ist gespeichert.' : 'Zusatzprotokoll gespeichert.';
+        }
+        return 'Vorlage nicht gefunden – nicht gespeichert.';
+    }
+
+    /**
+     * Zuordnung aus dem Formular. Welche PDF-Elemente zu einem Feld gehören, kommt nie aus dem Formular.
+     * PHP schneidet Formulare ab max_input_vars still ab: nicht oder unvollständig Gesendetes bleibt unverändert.
+     * @return array{0: list<array>, 1: int} [Felder, Anzahl nicht gesendeter]
+     */
+    private static function supplementFields(array $t): array
+    {
+        $byKey = array_column($t['fields'], null, 'key');
+        $elements = array_column($t['elements'], null, 'id');
+        $pages = count($t['pages']);
+        $unsent = $byKey;
+        $out = [];
+        foreach (self::rows('fields') as $row) {
+            $label = self::s($row, 'text', 80);
+            $key = self::s($row, 'key', 40);
+            $f = $byKey[$key] ?? null;
+            if (!isset($row['fixed'])) {
+                continue; // letzte Angabe je Feld fehlt = hier abgeschnitten
+            }
+            unset($unsent[$key]);
+            if (!$elements) {
+                if ($label === '') {
+                    continue; // leere Bezeichnung = Feld entfernt
+                }
+                $num = static function (string $k, float $min, float $max, float $def) use ($row): float {
+                    $v = str_replace(',', '.', trim((string) ($row[$k] ?? '')));
+                    return is_numeric($v) ? max($min, min($max, round((float) $v, 1))) : $def;
+                };
+                $f = [
+                    'key' => $f['key'] ?? 'm' . bin2hex(random_bytes(4)),
+                    'page' => (int) $num('page', 1, $pages, 1),
+                    'x' => $num('x', 0, 1000, 20),
+                    'y' => $num('y', 0, 1000, 20),
+                    'w' => $num('w', 0, 1000, 0),
+                    'size' => $num('size', 6, 72, 11),
+                    'art' => 'text',
+                ];
+            } elseif (!$f) {
+                continue;
+            }
+            $choice = isset($f['options']);
+            $f['label'] = $label !== '' ? $label : $f['label'];
+            if (!$choice && !isset($f['values'])) {
+                $f['art'] = in_array($row['art'] ?? '', ['text', 'multi', 'date', 'time'], true) ? $row['art'] : $f['art'];
+            }
+            $source = self::s($row, 'source', 80);
+            $f['source'] = isset(Supplements::sources($source)[$source]) && (!$choice || in_array($source, ['fill', 'fixed', 'empty'], true)) ? $source : 'fill';
+            $f['required'] = !empty($row['required']);
+            $f['fixed'] = mb_substr(trim(str_replace("\r\n", "\n", (string) ($row['fixed'] ?? ''))), 0, 1000);
+            if ($choice) {
+                $names = [];
+                foreach ($f['options'] as $i => $o) {
+                    $name = mb_substr(trim((string) (is_array($row['opt'] ?? null) ? ($row['opt'][$o['el']] ?? '') : '')), 0, 60) ?: $o['label'];
+                    while (in_array($name, $names, true)) {
+                        $name .= ' (2)'; // Auswahltexte müssen sich unterscheiden
+                    }
+                    $names[] = $f['options'][$i]['label'] = $name;
+                }
+                // Vorschlag aufheben: jedes Kästchen als eigene Auswahl
+                if (!empty($row['split']) && count($f['options']) > 1) {
+                    foreach ($f['options'] as $o) {
+                        $out[] = ['key' => $f['key'] . '-' . $o['el'], 'label' => $o['label'], 'options' => [['el' => $o['el'], 'label' => 'Ja']], 'fixed' => '', 'required' => false, 'source' => 'fill'] + $f;
+                    }
+                    continue;
+                }
+            }
+            $out[] = $f;
+        }
+        return [array_merge($out, array_values($unsent)), count($unsent)];
     }
 
     public static function removeConfirmationTemplate(): string
@@ -565,6 +754,7 @@ final class SettingsPage
             $u['person_id'] = self::s($row, 'person_id', 60) ?: null;
             $u['can_manage_settings'] = !empty($row['can_manage_settings']);
             $u['can_view_analysis'] = !empty($row['can_view_analysis']);
+            $u['can_use_supplements'] = !empty($row['can_use_supplements']);
             $u['active'] = !empty($row['active']);
             $mustChange = !empty($row['must_change_password']);
             if ($mustChange && empty($u['must_change_password'])) {
@@ -611,7 +801,7 @@ final class SettingsPage
         foreach (array_unique($revoke) as $rid) {
             Auth::revokeRememberTokens($rid);
         }
-        Settings::save('users', ['users' => $out, 'admins_require_tfa' => $adminsTfa], 'Zugänge: ' . implode(', ', array_map(static fn ($u) => $u['username'] . ($u['active'] ? '' : ' (inaktiv)') . ($u['can_manage_settings'] ? ' [Einstellungen]' : '') . (!empty($u['can_view_analysis']) ? ' [Auswertungen]' : ''), $out)) . ($notes ? ' · ' . implode(', ', $notes) : ''));
+        Settings::save('users', ['users' => $out, 'admins_require_tfa' => $adminsTfa], 'Zugänge: ' . implode(', ', array_map(static fn ($u) => $u['username'] . ($u['active'] ? '' : ' (inaktiv)') . ($u['can_manage_settings'] ? ' [Einstellungen]' : '') . (!empty($u['can_view_analysis']) ? ' [Auswertungen]' : '') . (!empty($u['can_use_supplements']) ? ' [Zusatzprotokolle]' : ''), $out)) . ($notes ? ' · ' . implode(', ', $notes) : ''));
         return 'Zugänge gespeichert.';
     }
 }

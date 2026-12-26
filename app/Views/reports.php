@@ -13,7 +13,7 @@ $mailLabels = ['sent' => ['ok', 'versendet'], 'failed' => ['wa', 'Fehler'], 'off
   </div>
 
   <form class="toolbar" method="get" data-autosubmit>
-    <input class="in" type="search" name="q" value="<?= e($filter['q']) ?>" placeholder="Nummer, Thema oder Ort suchen …">
+    <input class="in" type="search" name="q" value="<?= e($filter['q']) ?>" placeholder="Nummer, Thema oder Ort …">
     <select class="in" name="year" aria-label="Jahr">
       <?php foreach ($years as $y): ?><option value="<?= $y ?>"<?= $y === $filter['year'] ? ' selected' : '' ?>><?= $y ?></option><?php endforeach; ?>
     </select>

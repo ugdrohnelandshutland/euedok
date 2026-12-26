@@ -133,6 +133,28 @@ final class Auth
         return $u;
     }
 
+    /** Recht „Zusatzprotokolle“ (Erstellen und Ansehen) – Admins immer */
+    public static function canUseSupplements(): bool
+    {
+        return self::mayUseSupplements(self::user());
+    }
+
+    /** @param ?array $u Zugang, null = nicht angemeldet */
+    public static function mayUseSupplements(?array $u): bool
+    {
+        return !empty($u['can_manage_settings']) || !empty($u['can_use_supplements']);
+    }
+
+    public static function requireSupplementsRight(): array
+    {
+        $u = self::requireLogin();
+        if (!self::canUseSupplements()) {
+            http_response_code(403);
+            exit('Keine Berechtigung für Zusatzprotokolle.');
+        }
+        return $u;
+    }
+
     /** @param bool $passwordPage true nur für „Mein Zugang“ – dort darf ein Pflichtwechsel erledigt werden */
     public static function requireLogin(bool $passwordPage = false): array
     {

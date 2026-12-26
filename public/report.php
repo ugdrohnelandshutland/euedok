@@ -21,7 +21,7 @@ if (!$report || !$meta) {
 $edit = $report['status'] === 'draft' || isset($_GET['edit']);
 
 if (!$edit) {
-    render('partials/head', ['title' => $number, 'nav' => 'reports']);
+    render('partials/head', ['title' => $number, 'nav' => 'reports', 'scripts' => Auth::canUseSupplements() ? ['js/supplements.js'] : []]);
     render('report-view', ['r' => Reports::sortLists($report), 'meta' => $meta]);
     render('partials/foot', ['nav' => 'reports']);
     exit;

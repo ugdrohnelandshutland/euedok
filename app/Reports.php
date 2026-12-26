@@ -421,6 +421,7 @@ final class Reports
                     'source' => $found['source'] ?? 'local',
                     'fields' => self::cleanFields($vehicleFields, (array) ($v['fields'] ?? [])),
                 ] + self::cleanTimes($v)
+                    + array_filter(['status_times' => self::cleanTimes((array) ($v['status_times'] ?? []), self::STATUS_TIMES)])
                     // Merker „lt. Divera-Status ergänzt“ setzt nur der Import; abwählen/neu anhaken entfernt ihn
                     + (!empty($knownV[$found['id']]['status_added']) && !empty($v['status_added']) ? ['status_added' => true] : []);
             }
@@ -455,10 +456,10 @@ final class Reports
     }
 
     /** Abweichende Zeit einer Person oder eines Fahrzeugs: nur exakt `YYYY-MM-DDTHH:MM`; auch Werte gleich Beginn/Ende bleiben erhalten. */
-    public static function cleanTimes(array $p): array
+    public static function cleanTimes(array $p, array $keys = ['from', 'to']): array
     {
         $out = [];
-        foreach (['from', 'to'] as $k) {
+        foreach ($keys as $k) {
             $v = $p[$k] ?? null;
             if (!is_string($v) || !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $v)) {
                 continue;
@@ -468,6 +469,30 @@ final class Reports
                 continue;
             }
             $out[$k] = $v;
+        }
+        return $out;
+    }
+
+    /** Statuszeiten aus Divera je Fahrzeug, in zeitlicher Folge. Nur gespeichert, nirgends im Bericht angezeigt (KONZEPT 7f). */
+    private const STATUS_TIMES = ['departed', 'arrived', 'clear'];
+
+    /**
+     * Statuszeiten eines Fahrzeugs, soweit sie zu Beginn/Ende, zu „ausgerückt“/„eingerückt“ und zueinander passen; Rest fällt still weg.
+     * @return array<string,string>
+     */
+    public static function plausibleStatusTimes(array $v, ?string $start, ?string $end): array
+    {
+        $out = [];
+        $prev = $v['from'] ?? null;
+        $max = $v['to'] ?? $end;
+        foreach (self::cleanTimes((array) ($v['status_times'] ?? []), self::STATUS_TIMES) as $k => $t) {
+            $first = $k === 'departed';
+            // gleiches Format → Textvergleich genügt; „ausgerückt“ darf gleich dem Beginn sein, danach zählt nur später
+            if (!$start || $t < $start || ($max && $t > $max) || (!$first && $t <= ($prev ?? $start))) {
+                continue;
+            }
+            $out[$k] = $t;
+            $prev = $first ? ($prev ?? $t) : $t;
         }
         return $out;
     }
@@ -589,6 +614,9 @@ final class Reports
                         if (in_array($v['id'], $import['status_added'] ?? [], true)) {
                             $statusAdded[] = $v['label'];
                         }
+                    } elseif (!empty($v['status_times'])) {
+                        $i = array_search($v['id'], $vids, true);
+                        $report['vehicles'][$i]['status_times'] = $v['status_times'] + ($report['vehicles'][$i]['status_times'] ?? []);
                     }
                 }
             }

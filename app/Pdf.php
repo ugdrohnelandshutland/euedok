@@ -40,8 +40,14 @@ final class Pdf
 
     private static function fieldValue(array $def, mixed $v): string
     {
+        return $v === null || $v === '' ? '–' : self::h(self::fieldText($def, $v));
+    }
+
+    /** Wert eines Zusatzfelds als reiner Text; '' ohne Angabe. */
+    public static function fieldText(array $def, mixed $v): string
+    {
         if ($v === null || $v === '') {
-            return '–';
+            return '';
         }
         if (($def['type'] ?? '') === 'checkbox') {
             return $v ? 'ja' : 'nein';
@@ -52,7 +58,7 @@ final class Pdf
         if (is_float($v)) {
             $v = number_format($v, 1, ',', '.');
         }
-        return self::h((string) $v) . (!empty($def['unit']) ? ' ' . self::h($def['unit']) : '');
+        return $v . (!empty($def['unit']) ? ' ' . $def['unit'] : '');
     }
 
     /** „Max Muster (Schnellerfassung · MTW UG-Drohne) am 13.10.2026 08:30“ */

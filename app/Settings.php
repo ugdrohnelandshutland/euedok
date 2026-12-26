@@ -20,6 +20,7 @@ final class Settings
         'mail' => 'mail.json',
         'divera' => 'divera.json',
         'confirmation' => 'confirmation.json',
+        'supplements' => 'supplements.json',
     ];
 
     public static function isInstalled(): bool
@@ -115,6 +116,7 @@ final class Settings
             'mail' => Defaults::mail(),
             'divera' => Defaults::divera(),
             'confirmation' => Defaults::confirmation(),
+            'supplements' => Defaults::supplements(),
         };
     }
 

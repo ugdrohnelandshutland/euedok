@@ -57,7 +57,7 @@ Einheitsdaten, Zugangsdaten und Server-Adressen stehen nie im Repository.
 | Divera247 – Einsatzdaten | Optional, sauber getrennt: **Einsatz** ← Divera-**Alarme**, **Übung** ← Divera-**Termine** der letzten 24 h; gefundene Daten inkl. Personal (Rückmeldung bzw. Zusage) werden nach Rückfrage übernommen – auch über den QR-Zugang (siehe Abschnitt 7c) |
 | Divera247 – Personal | Optional einschaltbar: Personalliste wird **live** aus Divera247 abgerufen statt in EÜDOK gepflegt – kein Sync, keine doppelte Pflege (siehe Abschnitt 7c) |
 | Fahrzeuge | Optionales Modul: eingesetzte Fahrzeuge erfassen, je Fahrzeug **optionale Zusatzfelder** (konfigurierbar; Beispiel: nur „Kilometer“ = gefahrene km); Fahrzeugquelle wie beim Personal: **EÜDOK-Liste oder Divera247 live**; erscheint auch im PDF (siehe Abschnitt 7d) |
-| Zusatzprotokolle | **Geplant, nicht umgesetzt, zurückgestellt:** vorhandene PDF-Formulare aus einem abgeschlossenen Bericht ausfüllen (siehe Abschnitt 7f) |
+| Zusatzprotokolle | Vorhandene PDF-Formulare aus einem abgeschlossenen Bericht ausfüllen, herunterladen und per Knopf senden (siehe Abschnitt 7f) |
 | Gestaltung | Eigenständige Gestaltung: Navy/Teal, Schemata „Tag“ und „Nacht“, Systemschriften, einheitliche Radien, Linien und Wortmarke (siehe Abschnitt 3a) |
 
 ## 3. Bedienkonzept – schnell und einfach
@@ -726,10 +726,9 @@ Personalquelle · Fahrzeugquelle · Divera-Abfrage über QR an/aus · Testabruf-
   werden beim Hochladen abgelehnt – in Word „PDF/A-kompatibel“ aktivieren oder als PDF 1.4
   speichern.
 
-## 7f. Zusatzprotokolle (geplant, NICHT umgesetzt)
+## 7f. Zusatzprotokolle
 
-> **Stand 26.12.2026: nur Konzept, kein Code vorhanden.** Bewusst zurückgestellt, zuerst kommen
-> andere Änderungen. Umsetzung erst nach ausdrücklicher Freigabe.
+> **Umgesetzt am 26.12.2026.** Ohne hinterlegte Vorlage ist im Bericht nichts davon zu sehen.
 
 **Ziel:** Aus einem abgeschlossenen Einsatz- oder Übungsbericht ein vorhandenes PDF-Formular
 ausfüllen (Beispiel: „Protokoll zum DEFI-Einsatz“ des Ärztlichen Leiters Rettungsdienst). Bekannte
@@ -783,11 +782,42 @@ Bereich unter „Versand & Anbindung“, nach „Einsatzbestätigung“; mehrere
 | Inhalt | Felder |
 |---|---|
 | Aus dem Bericht | Einsatzdatum, Einsatzende |
-| Aus dem Bericht, bitte prüfen | Alarmierung (aus „Beginn“), Einsatzort und Einsatzstraße (im Bericht nur ein gemeinsames Feld „Ort“), Ausrücken (falls Fahrzeugzeiten vorhanden), Kurzbeschreibung (aus den Maßnahmen) |
+| Aus dem Bericht, bitte prüfen | Alarmierung (aus „Beginn“), Einsatzort und Einsatzstraße (aus „Ort“ aufgeteilt), Ausrücken, Feuerwehr am Einsatzort und Einsatzklar (falls Zeiten vorhanden), Kurzbeschreibung (aus den Maßnahmen) |
 | Fester Text | Kontaktdaten der Feuerwehr |
-| Beim Ausfüllen, Pflicht (Vorschlag) | Einsatzschlagwort, Feuerwehr am Einsatzort, Laienreanimation, Erstdiagnose AED, ersteintreffendes Rettungsmittel, Einsatzklar am Einsatzort |
+| Beim Ausfüllen, Pflicht (Vorschlag) | Einsatzschlagwort, Laienreanimation, Erstdiagnose AED, ersteintreffendes Rettungsmittel |
 | Beim Ausfüllen, freiwillig | Bemerkungen / Fragen an den ÄLRD |
 | Leer lassen | Eintreffzeit erstes Rettungsmittel, Patientennummer, Zielklinik („Wird vom ÄLRD eruiert!“) |
+
+### Feldarten im PDF
+
+- **Zeichenbegrenzung:** steht beim Ausfüllen am Feld; zu lange Eingaben werden mit Meldung abgewiesen, nie gekürzt.
+  Datum und Uhrzeit verlieren bei Platzmangel nur die Trennzeichen (TTMMJJJJ, HHMM).
+- **Ein Zeichen je Kasten:** Zeichen werden wie im Original einzeln in die Kästen gesetzt.
+- **Dropdowns und Listenfelder:** als Auswahl mit den Werten aus dem PDF, bis 8 Werte als Kacheln. Auch Werte aus
+  dem Bericht sind möglich, sofern sie genau so in der Liste stehen; sonst bleibt das Feld offen. Es gilt immer
+  genau ein Wert. Dropdowns mit freier Eingabe sind Textfelder.
+- Unterschriftsfelder und Druckknöpfe bleiben unberührt.
+
+### Ort, Straße und Statuszeiten
+
+- **Ort und Straße:** Quellen „Bericht: Ort ohne Straße“ und „Bericht: Straße“ teilen das Berichtsfeld „Ort“
+  erst im Protokoll auf. Nur eindeutige Fälle (Teil mit Postleitzahl = Ort; Straße an Hausnummer oder Endung
+  erkannt), sonst steht alles im Ort und die Straße bleibt offen.
+- **Statuszeiten aus Divera:** Bei der Alarmübernahme und über den Uhr-Knopf merkt sich EÜDOK je Fahrzeug
+  `status_times` mit `departed` (Status 3), `arrived` (erster Status 4) und `clear` (letzter Status 1 danach).
+  Sie erscheinen bewusst **nirgends** im Bericht, Formular, PDF oder in Auswertungen und sind dort nicht
+  änderbar; nur der JSON-Download enthält sie.
+- **Quellen in der Zuordnung:** „Divera: Einsatzbereit über Funk“ (Status 1), „Divera: Einsatzbereit auf Wache“
+  (Status 2, aus „Eingerückt“ im Bericht), „Divera: Einsatz übernommen“ (Status 3), „Divera: Ankunft am
+  Einsatzort“ (Status 4).
+- **Weitere Quellen:** Berichtsart, Einsatzdauer, Alarmierung durch, Anzahl und Namen des Personals, Fahrzeuge,
+  Geräte, Name der Feuerwehr, heutiges Datum, „Ausgefüllt von“ (angemeldeter Benutzer) und jedes Zusatzfeld des
+  Berichts („Feld: …“). Listen stehen in mehrzeiligen Feldern untereinander, sonst mit Semikolon getrennt.
+- **Plausibel:** Zeiten außerhalb von Beginn/Ende oder in falscher Folge fallen still weg, geprüft beim
+  Abruf und noch einmal beim Erstellen des Protokolls.
+- **Mehrere Fahrzeuge:** frühestes Ausrücken, früheste Ankunft, letztes „einsatzklar“ und Einrücken. Fehlt die
+  Zeit bei einem beteiligten Fahrzeug, bleibt das Feld offen. Von Hand eingetragenes „Ausgerückt“ und „Eingerückt“ hat Vorrang.
+- Was sich nicht ermitteln lässt, steht beim Ausfüllen unter „Bitte ergänzen“.
 
 ### Technik: Original-PDF ausfüllen
 
@@ -803,10 +833,20 @@ Am Defi-Formular mit PHP und den vorhandenen Bibliotheken erprobt (26.12.2026):
 - Ausgefüllte Felder werden schreibgeschützt (`/Ff`).
 - **Nicht über FPDI importieren:** Dabei gehen die Formularfelder verloren.
 - **PDFs ohne Formularfelder:** Ausweichweg wie bei den Einsatzbestätigungen (Abschnitt 7e), Positionen
-  in mm und Text auf die importierte Seite. Noch nicht für Zusatzprotokolle erprobt.
+  in mm und Text auf die importierte Seite. Hier gibt es die Art „Auswahl“ nicht.
 - **Einschränkung** wie in 7e: PDFs mit komprimierten Querverweisen/Objekt-Streams werden abgelehnt.
 - **Vorlage muss leer sein:** Überschriebene Altwerte bleiben beim inkrementellen Update in der Datei
-  auslesbar. Beim Hochladen auf vorbelegte Felder prüfen und warnen.
+  auslesbar. Beim Hochladen warnt EÜDOK bei vorbelegten Feldern; sie stehen zunächst auf „Leer lassen“.
+- **Schrift:** Standardschrift passend zur Vorgabe des Formulars (Helvetica, Times oder Courier), nicht
+  dessen eigene eingebettete Schrift.
+- **Zeichen:** Akzentbuchstaben außerhalb von Windows-1252 werden zum Grundbuchstaben (č → c). Andere
+  fremde Zeichen und Text, der auch mit 6 pt nicht passt, werden mit Meldung am Feld abgelehnt.
+- **Fassungen** zählen je Vorlage. PDF austauschen behält die Zuordnung gleichnamiger Felder.
+- **Neue Vorlage:** verfügbar bei Einsätzen, Felder auf „Beim Ausfüllen“ ohne Pflicht. Zuordnung,
+  Pflicht und Namen der Möglichkeiten werden von Hand gesetzt. Eine vorgeschlagene Auswahl lässt sich
+  in einzelne Kästchen trennen, aber nicht mit einer anderen zusammenlegen; Reihenfolge wie im PDF.
+- **Code:** `app/PdfForm.php` (Formular lesen und füllen), `app/Supplements.php` (Vorlagen, Werte,
+  Fassungen, Versand), `public/supplements.php`; Selbsttest `tools/selftest-supplements.php`.
 
 ### Datenschutz
 
@@ -814,6 +854,8 @@ Am Defi-Formular mit PHP und den vorhandenen Bibliotheken erprobt (26.12.2026):
   „Korrigieren“) liegen geschützt beim Bericht und sind nur mit dem Recht abrufbar.
 - Eingaben gehören nicht in Systemprotokolle, Berichts-JSON oder den automatischen Mailversand.
 - Vorlagen liegen nur in `data/templates/`, nie im Repo.
+- Ablage in `data/reports/<Jahr>/<Berichtsdatei>_supplements/` (`log.json` und PDFs).
+- Der **ZIP-Export enthält Zusatzprotokolle nicht**, weil ihn jeder Zugang herunterladen darf.
 
 ### Noch offen
 
@@ -821,9 +863,6 @@ Am Defi-Formular mit PHP und den vorhandenen Bibliotheken erprobt (26.12.2026):
 - Darf das Defi-Protokoll mit Gesundheitsangaben per normaler Mail verschickt werden?
 - Welche Angaben sind im Defi-Protokoll wirklich Pflicht? Welche weiteren Formulare kommen dazu?
 - Prüfung eines ausgefüllten PDFs in Adobe Reader (bisher nur zwei andere Anzeigeprogramme)
-- Zeichen außerhalb von Windows-1252 im Formulartext; Text, der auch mit 6 pt nicht passt
-- Ob der ZIP-Export Zusatzprotokolle enthält (dann nur mit dem Recht)
-- Einstellungen am Handy: Auswahltexte bei „Art“ und „Inhalt“ sind im Entwurf teils abgeschnitten
 
 ### Entwürfe (nur lokal, nicht im Repo)
 
@@ -1173,12 +1212,12 @@ Installationsanleitung (Quellcode und Releases sind bereits öffentlich)
 
 **Stufe 3 – optional**
 Anhänge (Fotos, Flug-Logs) · Import alter Berichte · Ablage der PDFs in Nextcloud
-(WebDAV) · Standort per GPS übernehmen · Zusatzprotokolle (Abschnitt 7f, Konzept fertig, zurückgestellt)
+(WebDAV) · Standort per GPS übernehmen
 
 ## 12. Offene Punkte
 
 - **Auswertungen** (Abschnitt 6): umgesetzt; Rückmeldung der Kollegen abwarten
-- **Zusatzprotokolle** (Abschnitt 7f): nicht umgesetzt, zurückgestellt; offene Fragen dort
+- **Zusatzprotokolle** (Abschnitt 7f): umgesetzt; offene Fragen dort
 
 **Später nachzureichen:**
 - Logo (zum Release, Stufe 2)

@@ -135,6 +135,15 @@ final class Defaults
         ];
     }
 
+    public static function supplements(): array
+    {
+        return [
+            // je Vorlage: id, label, available (incident|exercise|both), recipient, file, name, uploaded_at,
+            // pages [[b,h] in pt], elements (Formularfelder laut PdfForm), fields (Zuordnung)
+            'templates' => [],
+        ];
+    }
+
     public static function users(): array
     {
         return ['users' => [], 'admins_require_tfa' => false];

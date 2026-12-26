@@ -9,6 +9,7 @@ use Euedok\QrAccess;
 use Euedok\Reports;
 use Euedok\Settings;
 use Euedok\SettingsPage;
+use Euedok\Supplements;
 use Euedok\Updater;
 
 $unit = Settings::unit();
@@ -320,7 +321,7 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
         </div>
         <label class="f">Betreffvorlage <input class="in" name="subject_template" value="<?= e($m['subject_template']) ?>"><span class="hint">Platzhalter: {type} {number} {subject} {location} {date} {unit}</span></label>
         <div class="row">
-          <label class="f">Versandweg <select class="in" name="transport"><option value="smtp"<?= $m['transport'] === 'smtp' ? ' selected' : '' ?>>SMTP</option><option value="file"<?= $m['transport'] === 'file' ? ' selected' : '' ?>>Nur Datei (Test, data/mail-outbox/)</option></select></label>
+          <label class="f">Versandweg <select class="in" name="transport"><option value="smtp"<?= $m['transport'] === 'smtp' ? ' selected' : '' ?>>SMTP</option><option value="file"<?= $m['transport'] === 'file' ? ' selected' : '' ?>>Nur Datei (data/mail-outbox/)</option></select></label>
           <label class="f">SMTP-Server <input class="in" name="smtp_host" value="<?= e($m['smtp_host']) ?>" placeholder="z. B. mxf9a1.netcup.net"></label>
         </div>
         <div class="row">
@@ -329,7 +330,7 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
           <label class="f">Benutzer <input class="in" name="smtp_user" value="<?= e($m['smtp_user']) ?>" autocomplete="off"></label>
         </div>
         <div class="secret">
-          <label class="f" style="flex:1;min-width:220px">SMTP-Passwort <input class="in" type="password" name="smtp_password" autocomplete="new-password" placeholder="<?= $m['smtp_password_enc'] ? 'hinterlegt ✓ – leer lassen zum Behalten' : 'nicht hinterlegt' ?>"></label>
+          <label class="f" style="flex:1;min-width:220px">SMTP-Passwort <input class="in" type="password" name="smtp_password" autocomplete="new-password" placeholder="<?= $m['smtp_password_enc'] ? 'hinterlegt ✓ – leer = behalten' : 'nicht hinterlegt' ?>"></label>
           <?php if ($m['smtp_password_enc']): ?><label class="check"><input type="checkbox" name="smtp_password_clear" value="1"> Passwort entfernen</label><?php endif; ?>
         </div>
         <p class="hint">Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt.</p>
@@ -429,6 +430,102 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
 
       <form id="tpl-up" method="post" enctype="multipart/form-data" action="<?= $action('confirm-upload') ?>"><?= csrf_field() ?><input type="hidden" name="MAX_FILE_SIZE" value="<?= Confirmations::MAX_UPLOAD ?>"></form>
 
+<?php elseif ($section === 'supplements'):
+    $tpls = Supplements::templates();
+    $cur = Supplements::template($_GET['t'] ?? null) ?? $tpls[0] ?? null;
+    $manual = $cur && !$cur['elements'];
+    $fieldRow = static function ($i, array $f) use ($swCell, &$manual): string {
+        $nm = static fn (string $k) => 'fields[' . $i . '][' . $k . ']';
+        $choice = isset($f['options']);
+        $key = $f['key'] ?? 'new' . $i;
+        $opts = static function (array $list, string $on): string {
+            $h = '';
+            foreach ($list as $k => $l) {
+                $h .= '<option value="' . e((string) $k) . '"' . ($k === $on ? ' selected' : '') . '>' . e($l) . '</option>';
+            }
+            return $h;
+        };
+        $sources = $choice ? array_intersect_key(Supplements::SOURCES, ['fill' => 1, 'fixed' => 1, 'empty' => 1]) : Supplements::sources($f['source'] ?? '');
+        $arts = $choice || isset($f['values']) ? ['choice' => 'Auswahl'] : array_diff_key(Supplements::ARTS, ['choice' => 1]);
+        $h = '<div class="ed-row cfield zf" data-key="' . e($key) . '"' . ($manual ? ' data-manual' : '') . '>'
+            . '<input type="hidden" name="' . $nm('key') . '" value="' . e($f['key'] ?? '') . '">'
+            . '<div class="cf-top"><input class="in" name="' . $nm('text') . '" value="' . e($f['label'] ?? '') . '" maxlength="80" placeholder="Bezeichnung" aria-label="Bezeichnung">'
+            . ($manual ? '<button type="button" class="cf-x" data-remove-field aria-label="Feld entfernen" title="Feld entfernen">×</button>' : '') . '</div>'
+            . '<div class="zf-grid"><label class="nf"><span class="cl">Art</span><select class="in" name="' . $nm('art') . '">' . $opts($arts, $f['art'] ?? 'text') . '</select></label>'
+            . '<label class="nf"><span class="cl">Inhalt</span><select class="in" name="' . $nm('source') . '">' . $opts($sources, $f['source'] ?? 'fill') . '</select></label>'
+            . $swCell('Pflicht', $nm('required'), !empty($f['required'])) . '</div>';
+        if ($manual) {
+            $h .= '<div class="cf-nums">';
+            foreach (['page' => ['Seite', 1], 'x' => ['X mm', 20], 'y' => ['Y mm', 20], 'w' => ['Breite mm', 0], 'size' => ['Größe pt', 11]] as $k => [$l, $def]) {
+                $h .= '<label class="nf"><span class="cl">' . $l . '</span><input class="in" type="number" inputmode="decimal" step="0.1" min="0" name="' . $nm($k) . '" value="' . e((string) ($f[$k] ?? $def)) . '"></label>';
+            }
+            $h .= '</div>';
+        }
+        if ($choice) {
+            $h .= '<div class="zf-opts"><span class="cl">Möglichkeiten (von links nach rechts)</span>';
+            foreach ($f['options'] as $o) {
+                $h .= '<input class="in" name="' . $nm('opt') . '[' . (int) $o['el'] . ']" value="' . e($o['label']) . '" maxlength="60" aria-label="Bezeichnung der Möglichkeit">';
+            }
+            $h .= '</div>' . (count($f['options']) > 1 ? '<label class="check"><input type="checkbox" name="' . $nm('split') . '" value="1">Als einzelne Kästchen führen</label>' : '');
+        }
+        if (isset($f['values'])) {
+            $h .= '<p class="hint">Auswahlliste im PDF: ' . e(mb_strimwidth(implode(', ', $f['values']), 0, 200, '…')) . '. Übernommen wird nur, was genau so in der Liste steht.</p>';
+        }
+        return $h . '<textarea class="in" data-fixed name="' . $nm('fixed') . '" rows="3" style="min-height:80px" placeholder="' . ($choice || isset($f['values']) ? 'Genau eine der Möglichkeiten' : 'Fester Text') . '" aria-label="Fester Text"' . (($f['source'] ?? '') === 'fixed' ? '' : ' hidden') . '>' . e($f['fixed'] ?? '') . '</textarea></div>';
+    };
+    ?>
+      <?php if (count($tpls) > 1): ?>
+      <div class="chips"><?php foreach ($tpls as $t): ?><a class="chip<?= $t['id'] === $cur['id'] ? ' on' : '' ?>" style="text-decoration:none" href="<?= e(base_url('settings/supplements?t=' . $t['id'])) ?>"><?= e($t['label']) ?></a><?php endforeach; ?></div>
+      <?php endif; ?>
+      <?php if ($cur): ?>
+      <form method="post" action="<?= $action('save') ?>" class="stack" data-editor data-supp="<?= e(json_encode(['pdf' => base_url('settings/supplements?pdf=' . $cur['id']), 'pages' => $cur['pages'], 'boxes' => Supplements::boxes($cur), 'manual' => []], JSON_UNESCAPED_UNICODE)) ?>">
+        <?= csrf_field() ?><input type="hidden" name="id" value="<?= e($cur['id']) ?>">
+        <section class="card stack">
+          <h3 style="margin:0"><?= icon('file') ?>Vorlage</h3>
+          <div class="row">
+            <label class="f">Bezeichnung <input class="in" name="label" value="<?= e($cur['label']) ?>" maxlength="80" required></label>
+            <label class="f">Verfügbar bei <select class="in" name="available"><?php foreach (Supplements::AVAILABLE as $k => $l): ?><option value="<?= $k ?>"<?= $k === $cur['available'] ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select></label>
+          </div>
+          <label class="f">Empfänger (Vorschlag beim Senden) <input class="in" name="recipient" value="<?= e($cur['recipient']) ?>" inputmode="email" autocapitalize="none"></label>
+          <?php $pre = count(array_filter($cur['elements'], static fn ($x) => $x['prefilled'])); if ($pre): ?>
+          <div class="msg warn"><?= icon('alert') ?><span><?= $pre ?> <?= $pre === 1 ? 'Feld der Vorlage ist' : 'Felder der Vorlage sind' ?> bereits ausgefüllt. Diese Werte bleiben im fertigen PDF auslesbar, auch wenn sie überschrieben werden.</span></div>
+          <?php endif; ?>
+          <div class="tpl-act">
+            <span class="muted small tpl-meta" style="flex:1;min-width:200px"><?= e($cur['name']) ?> · <?= count($cur['pages']) ?> <?= count($cur['pages']) === 1 ? 'Seite' : 'Seiten' ?> · <?= count($cur['elements']) ?> Felder erkannt</span>
+            <input class="in" type="file" name="template" form="supp-swap" accept="application/pdf,.pdf" required aria-label="Neue PDF-Datei" style="max-width:280px">
+            <button type="submit" form="supp-swap" class="btn sm"><?= icon('refresh') ?>PDF austauschen</button>
+            <button type="submit" form="supp-del" class="btn sm danger" data-confirm="Vorlage „<?= e($cur['label']) ?>“ entfernen? Bereits erstellte Protokolle bleiben erhalten."><?= icon('trash') ?>Entfernen</button>
+          </div>
+        </section>
+        <section class="card stack">
+          <h3 style="margin:0"><?= icon('sliders') ?>Felder zuordnen</h3>
+          <p class="hint"><?= $manual ? 'Die Vorlage hat keine Formularfelder. Felder von Hand anlegen: Position in mm ab der linken oberen Ecke, Breite 0 = bis zum Rand. Leere Bezeichnung = Feld entfernt.' : 'Kästchen in einer Zeile schlägt EÜDOK als eine Auswahl vor. Zeile antippen zeigt das Feld auf der Vorlage.' ?></p>
+          <div class="zp-grid">
+            <div>
+              <div id="list-zfields" class="stack"><?php foreach ($cur['fields'] as $i => $f) { echo $fieldRow($i, $f); } ?></div>
+              <?php if ($manual): ?>
+              <template id="list-zfields-tpl"><?= $fieldRow('__i__', []) ?></template>
+              <button type="button" class="btn sm" data-add-row="list-zfields" style="margin-top:10px"><?= icon('plus') ?>Feld hinzufügen</button>
+              <?php endif; ?>
+            </div>
+            <div class="zp-side"><div class="pv zp-pv" data-preview></div></div>
+          </div>
+          <button class="btn pri"><?= icon('check') ?>Speichern</button>
+        </section>
+      </form>
+      <form id="supp-del" method="post" action="<?= $action('supp-remove') ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= e($cur['id']) ?>"></form>
+      <form id="supp-swap" method="post" enctype="multipart/form-data" action="<?= $action('supp-upload') ?>"><?= csrf_field() ?><input type="hidden" name="MAX_FILE_SIZE" value="<?= Confirmations::MAX_UPLOAD ?>"><input type="hidden" name="id" value="<?= e($cur['id']) ?>"></form>
+      <?php endif; ?>
+      <form method="post" enctype="multipart/form-data" action="<?= $action('supp-upload') ?>" class="card stack">
+        <?= csrf_field() ?><input type="hidden" name="MAX_FILE_SIZE" value="<?= Confirmations::MAX_UPLOAD ?>">
+        <h3 style="margin:0"><?= icon('plus') ?><?= $cur ? 'Weitere Vorlage hochladen' : 'Vorlage hochladen' ?></h3>
+        <?php if (!$cur): ?><p class="hint">Ein vorhandenes PDF-Formular (z. B. ein Einsatzprotokoll) wird aus dem abgeschlossenen Bericht ausgefüllt. Ohne Vorlage erscheint im Bericht nichts. Wer Protokolle erstellen darf, wird unter „Zugänge“ festgelegt.</p><?php endif; ?>
+        <label class="f">Bezeichnung (optional, sonst Dateiname) <input class="in" name="label" maxlength="80"></label>
+        <label class="f">Leere PDF-Datei, max. 5 MB <input class="in" type="file" name="template" accept="application/pdf,.pdf" required></label>
+        <p class="hint">Vorher Änderungen speichern – Hochladen verwirft ungespeicherte Eingaben.</p>
+        <div><button class="btn"><?= icon('plus') ?>Hochladen</button></div>
+      </form>
+
 <?php elseif ($section === 'divera'):
     $d = Settings::divera();
     $test = $_SESSION['divera_test'] ?? null;
@@ -470,7 +567,7 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
           <h3><?= icon('radio') ?>Divera247 (nur lesend)</h3>
           <?= $toggle('enabled', (bool) $d['enabled'], 'Anbindung an', 'Abfrage nur serverseitig, der Schlüssel kommt nie in den Browser') ?>
           <div class="secret">
-            <label class="f" style="flex:1;min-width:240px">API-Schlüssel (Accesskey) <input class="in" type="password" name="api_key" autocomplete="off" placeholder="<?= $d['api_key_enc'] ? 'hinterlegt ✓ – leer lassen zum Behalten' : 'nicht hinterlegt' ?>"></label>
+            <label class="f" style="flex:1;min-width:240px">API-Schlüssel (Accesskey) <input class="in" type="password" name="api_key" autocomplete="off" placeholder="<?= $d['api_key_enc'] ? 'hinterlegt ✓ – leer = behalten' : 'nicht hinterlegt' ?>"></label>
             <?php if ($d['api_key_enc']): ?><label class="check"><input type="checkbox" name="api_key_clear" value="1"> Schlüssel entfernen</label><?php endif; ?>
           </div>
           <p class="hint">Der Schlüssel muss zu einem Divera-<b>Systembenutzer mit Admin-Rechten</b> (inkl. „Verwaltung → Personal“) gehören, sonst können keine E-Mail-Adressen der Mitglieder abgerufen werden.</p>
@@ -544,6 +641,7 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
             $tags .= $self ? '<span class="ut">Du</span>' : '';
             $tags .= !empty($u['can_manage_settings']) ? '<span class="ut acc">Admin</span>' : '';
             $tags .= !empty($u['can_view_analysis']) && empty($u['can_manage_settings']) ? '<span class="ut acc">Auswertungen</span>' : '';
+            $tags .= !empty($u['can_use_supplements']) && empty($u['can_manage_settings']) ? '<span class="ut acc">Zusatzprotokolle</span>' : '';
             $tags .= $tfa ? '<span class="ut ok">2FA an</span>' : (Auth::twoFactorRequired($u) ? '<span class="ut wa">2FA fehlt</span>' : '<span class="ut">2FA aus</span>');
             $tags .= !empty($u['must_change_password']) ? '<span class="ut wa">PW-Wechsel offen</span>' : '';
             $tags .= empty($u['active']) ? '<span class="ut er">inaktiv</span>' : '';
@@ -560,9 +658,10 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
             . $cell('Person im Personal', '<select class="in" name="' . $nm('person_id') . '">' . $opts . '</select>', 'wide')
             . $cell($isNew ? 'Passwort (mind. 10 Zeichen)' : 'Neues Passwort (leer = unverändert)', '<input class="in" type="password" name="' . $nm('password') . '" autocomplete="new-password">', 'wide')
             . '</div><div class="uc-sws">'
-            . $swRow('Admin', 'Darf alles: Einstellungen und Auswertungen', 'can_manage_settings', !empty($u['can_manage_settings']))
+            . $swRow('Admin', 'Darf alles: Einstellungen, Auswertungen und Zusatzprotokolle', 'can_manage_settings', !empty($u['can_manage_settings']))
             // Admins haben das Recht immer: Schalter fest an
             . '<label class="uc-sw">' . $sw($nm('can_view_analysis'), !empty($u['can_manage_settings']) || !empty($u['can_view_analysis']), !empty($u['can_manage_settings']) ? ' disabled' : '') . '<span><b>Auswertungen</b><span class="hint">Bereich Auswertungen aufrufen</span></span></label>'
+            . '<label class="uc-sw">' . $sw($nm('can_use_supplements'), !empty($u['can_manage_settings']) || !empty($u['can_use_supplements']), !empty($u['can_manage_settings']) ? ' disabled' : '') . '<span><b>Zusatzprotokolle</b><span class="hint">Protokolle erstellen und ansehen</span></span></label>'
             . $swRow('PW beim nächsten Login ändern', 'z. B. nach einem Startpasswort', 'must_change_password', !empty($u['must_change_password']))
             . '<label class="uc-sw">' . $sw($nm('tfa_required'), !empty($u['tfa_required'])) . '<span><b>2FA Pflicht</b><span class="hint">Muss die Zwei-Faktor-Anmeldung einrichten</span></span></label>'
             . $swRow('aktiv', 'Aus = alle Anmeldungen beendet', 'active', $isNew || !empty($u['active']))
@@ -668,7 +767,7 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
           <select class="in" name="lv" aria-label="ab Stufe">
             <?php foreach ($lvText as $k => $l): ?><option value="<?= $k ?>"<?= $k === $lv ? ' selected' : '' ?>>ab <?= e($l) ?></option><?php endforeach; ?>
           </select>
-          <input class="in" type="search" name="q" value="<?= e($q) ?>" placeholder="Text, Berichtsnummer, Anfrage-ID …">
+          <input class="in" type="search" name="q" value="<?= e($q) ?>" placeholder="Text, Nummer, Anfrage-ID …">
           <button class="btn sm"><?= icon('search') ?>Anzeigen</button>
         </form>
         <?php if (!$rows): ?><p class="hint">Keine Einträge.</p><?php else: ?>
@@ -690,7 +789,7 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
         <?= csrf_field() ?>
         <h3><?= icon('sliders') ?>Protokollstufe</h3>
         <label class="f">Was wird mitgeschrieben? <select class="in" name="log_level">
-          <?php foreach (['debug' => 'Debug – alles inkl. jeder Anfrage (nur zur Fehlersuche)', 'info' => 'Info – normaler Betrieb (empfohlen)', 'warning' => 'nur Warnungen und Fehler', 'error' => 'nur Fehler'] as $k => $l): ?>
+          <?php foreach (['debug' => 'Debug – alles inkl. jeder Anfrage (nur zur Fehlersuche)', 'info' => 'Info – normal (empfohlen)', 'warning' => 'nur Warnungen und Fehler', 'error' => 'nur Fehler'] as $k => $l): ?>
           <option value="<?= $k ?>"<?= ($unit['log_level'] ?? 'info') === $k ? ' selected' : '' ?>><?= e($l) ?></option>
           <?php endforeach; ?></select></label>
         <p class="hint">Je Datei höchstens <?= Log::MAX_BYTES / 1048576 ?> MB, danach wird umbenannt (<?= Log::KEEP ?> alte Dateien bleiben). Divera-Rohdaten bei Fehlern und Übernahmen werden nach <?= Log::RAW_DAYS ?> Tagen gelöscht. Passwörter, PINs und Schlüssel werden nie geschrieben.</p>

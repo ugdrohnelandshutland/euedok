@@ -366,7 +366,9 @@ final class Divera
      * $full: Divera hat so viele Einträge geliefert wie erlaubt – fehlt dann Status 3/4, wird das gemeldet
      * (sind beide Zeiten da, schützt der Abgleich mit dem Berichtsende vor einem späteren Einsatz).
      * $until: Einträge ab diesem Zeitpunkt (nächster Alarm) werden ignoriert.
-     * @return array{from: ?string, to: ?string, note: ?string, involved: bool}
+     * `status_times`: nur im Hintergrund für Zusatzprotokolle – ausgerückt (3), am Einsatzort (erster 4), einsatzklar
+     * (letzter 1 danach, vor Status 2 bzw. dem nächsten 3); nur plausible Zeiten, siehe Reports::plausibleStatusTimes.
+     * @return array{from: ?string, to: ?string, note: ?string, involved: bool, status_times: array<string,string>}
      */
     public static function timesFromStatusLog(array $items, string $start, ?string $end, bool $full = false, ?int $until = null): array
     {
@@ -379,19 +381,27 @@ final class Divera
             }
         }
         sort($log); // Divera liefert neueste zuerst
-        $seen = $out = $in = null;
+        $seen = $out = $in = $arrived = $clear = null;
+        $next = false; // nach „einsatzklar“ wieder ausgerückt: gehört nicht mehr zu diesem Einsatz
         foreach ($log as [$ts, $status]) {
             if ($seen === null) {
                 if ($status === 3 || $status === 4) {
                     $seen = $ts;
                     $out = $status === 3 ? $ts : null;
+                    $arrived = $status === 4 ? $ts : null;
                 }
             } elseif ($status === 2) {
                 $in = $ts;
                 break;
+            } elseif ($status === 3 && $clear !== null) {
+                $next = true;
+            } elseif (!$next && $status === 4) {
+                $arrived ??= $ts;
+            } elseif (!$next && $status === 1 && $arrived !== null) {
+                $clear = $ts;
             }
         }
-        $res = ['from' => null, 'to' => null, 'note' => null, 'involved' => false];
+        $res = ['from' => null, 'to' => null, 'note' => null, 'involved' => false, 'status_times' => []];
         if ($seen === null) {
             $res['note'] = $full ? 'Divera liefert für diesen Zeitraum keine vollständigen Daten mehr' : 'kein Ausrücken (Status 3/4) in Divera';
             return $res;
@@ -415,6 +425,12 @@ final class Divera
         } else {
             $res['to'] = $to;
         }
+        $iso = static fn (?int $ts) => $ts === null ? null : date('Y-m-d\TH:i', $ts);
+        $res['status_times'] = Reports::plausibleStatusTimes(['from' => $res['from'], 'to' => $res['to'], 'status_times' => array_filter([
+            'departed' => $out === null ? null : max($iso($out), $start), // kurz vor Beginn = Beginn, wie bei „ausgerückt“
+            'arrived' => $iso($arrived),
+            'clear' => $iso($clear),
+        ])], $start, $end);
         return $res;
     }
 
@@ -647,7 +663,7 @@ final class Divera
             if ($withTimes && !$down) {
                 try {
                     $t = self::vehicleTimes($v['_divera'], date('Y-m-d\TH:i', $start), null, $until);
-                    $vehicles[$k] += array_filter(['from' => $t['from'], 'to' => $t['to']]);
+                    $vehicles[$k] += array_filter(['from' => $t['from'], 'to' => $t['to'], 'status_times' => $t['status_times']]);
                 } catch (\Throwable $e) {
                     $down = true;
                     Log::warning('divera', 'vehicle_times_failed', $e->getMessage(), ['vehicle' => $v['label']]);
@@ -665,7 +681,7 @@ final class Divera
                     break;
                 }
                 if ($t['involved']) {
-                    $vehicles[] = MasterData::matchVehicle($dv) + array_filter(['from' => $t['from'], 'to' => $t['to']]) + ['status_added' => true];
+                    $vehicles[] = MasterData::matchVehicle($dv) + array_filter(['from' => $t['from'], 'to' => $t['to'], 'status_times' => $t['status_times']]) + ['status_added' => true];
                     $statusAdded[] = $dv['id'];
                 }
             }

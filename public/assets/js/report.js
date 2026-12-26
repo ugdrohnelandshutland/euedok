@@ -32,7 +32,7 @@
   // abweichende Zeit (from/to) nur übernehmen, wenn gesetzt – sonst keine leeren Schlüssel
   function withTimes(o, x) { if (x.from) o.from = x.from; if (x.to) o.to = x.to; return o; }
   function pEntry(p) { return withTimes({ id: p.id, name: p.name, divera_id: p.divera_id, fields: p.fields || {} }, p); }
-  function vEntry(v) { var o = withTimes({ id: v.id, label: v.label, source: v.source, fields: v.fields || {} }, v); if (v.status_added) o.status_added = true; return o; }
+  function vEntry(v) { var o = withTimes({ id: v.id, label: v.label, source: v.source, fields: v.fields || {} }, v); if (v.status_added) o.status_added = true; if (v.status_times) o.status_times = v.status_times; return o; } // status_times: nur mitführen, nie anzeigen
 
   /* ---------- Zustand ---------- */
   var data = {
@@ -836,10 +836,11 @@
     api('divera_vehicle_times', { n: cfg.number, data: { start: data.start, end: data.end, vehicles: data.vehicles.map(function (v) { return { id: v.id }; }) } }).then(function (res) {
       lock.close();
       if (!res.ok) { toast(res.error || 'Divera nicht erreichbar.', 'err'); return; }
-      var set = 0, notes = [];
+      var set = 0, silent = false, notes = [];
       data.vehicles.forEach(function (v) {
         var t = res.times[v.id];
         if (!t) return;
+        if (t.status_times && Object.keys(t.status_times).length) { v.status_times = Object.assign({}, v.status_times, t.status_times); silent = true; }
         if (t.from || t.to) {
           delete v.from; delete v.to;
           if (t.from) v.from = t.from;
@@ -849,7 +850,7 @@
         if (t.note) notes.push('<li><b>' + esc(v.label) + '</b> – ' + esc(t.note) + '</li>');
       });
       renderVehicles();
-      if (set) changed();
+      if (set || silent) changed();
       if (!notes.length) { toast(set === 1 ? 'Zeit für 1 Fahrzeug übernommen.' : 'Zeiten für ' + set + ' Fahrzeuge übernommen.', 'ok'); return; }
       var d = dialog('<h2>' + ic('clock') + 'Zeiten aus Divera</h2><p>' + (set ? 'Übernommen für ' + set + ' von ' + data.vehicles.length + ' Fahrzeugen.' : 'Keine Zeiten übernommen.') + '</p><ul class="small">' + notes.join('') + '</ul>' +
         '<div class="acts"><button type="button" class="btn pri" data-act="ok">OK</button></div>');

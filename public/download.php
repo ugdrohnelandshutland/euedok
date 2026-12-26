@@ -12,6 +12,7 @@ use Euedok\QrAccess;
 use Euedok\Reports;
 use Euedok\Settings;
 use Euedok\Storage;
+use Euedok\Supplements;
 
 function send_file(string $path, string $name, string $mime, bool $inline): never
 {
@@ -102,6 +103,24 @@ if (isset($_GET['c'])) {
         exit('Datei nicht gefunden.');
     }
     send_file($path, basename($path), 'application/pdf', true);
+}
+
+/* Zusatzprotokolle: Recht bei jedem Zugriff; Fassungen nur aus dem Protokoll, Vorlage nur fürs Ausfüllen */
+if (isset($_GET['z']) || isset($_GET['zt'])) {
+    Auth::requireSupplementsRight();
+    $path = null;
+    $file = is_string($_GET['z'] ?? null) ? $_GET['z'] : '';
+    if (isset($_GET['z'])) {
+        $path = Supplements::filePath($meta, $file);
+    } elseif (($meta['status'] ?? '') === 'closed' && ($t = Supplements::template($_GET['zt'])) && Supplements::allows($t, $meta['type'])) {
+        $path = Storage::path($t['file']);
+        $file = 'Vorlage.pdf';
+    }
+    if ($path === null) {
+        http_response_code(404);
+        exit('Datei nicht gefunden.');
+    }
+    send_file($path, $file, 'application/pdf', true);
 }
 
 if ($format === 'json') {

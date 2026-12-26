@@ -15,6 +15,8 @@ use Euedok\QrAccess;
 use Euedok\Reports;
 use Euedok\Settings;
 use Euedok\SettingsPage;
+use Euedok\Storage;
+use Euedok\Supplements;
 use Euedok\Updater;
 
 $user = Auth::requireSettingsRight();
@@ -56,6 +58,20 @@ if ($section === 'confirmation' && isset($_GET['preview'])) {
     exit;
 }
 
+/* Vorlage eines Zusatzprotokolls für die Vorschau beim Zuordnen */
+if ($section === 'supplements' && isset($_GET['pdf'])) {
+    $t = Supplements::template($_GET['pdf']);
+    if (!$t || !is_file($path = Storage::path($t['file']))) {
+        http_response_code(404);
+        exit('Datei nicht gefunden.');
+    }
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: inline; filename="Vorlage.pdf"');
+    header('Cache-Control: private, no-store');
+    readfile($path);
+    exit;
+}
+
 /* Alle Protokolle als ZIP (zur Analyse oder Weitergabe) */
 if (isset($_GET['logs-zip'])) {
     $tmp = tempnam(sys_get_temp_dir(), 'eul');
@@ -82,13 +98,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'save':
             $msg = SettingsPage::save($section);
             flash($msg, str_contains($msg, 'Nichts gespeichert') || str_contains($msg, 'nicht gespeichert') ? 'err' : 'ok');
-            redirect($self);
+            redirect($self . ($section === 'supplements' && isset($_SESSION['supp_template']) ? '?t=' . $_SESSION['supp_template'] : ''));
 
         case 'confirm-upload':
         case 'confirm-remove':
             $msg = $action === 'confirm-upload' ? SettingsPage::uploadConfirmationTemplate() : SettingsPage::removeConfirmationTemplate();
             flash($msg, str_contains($msg, 'nicht gespeichert') ? 'err' : 'ok');
             redirect($self);
+
+        case 'supp-upload':
+        case 'supp-remove':
+            $msg = $action === 'supp-upload' ? SettingsPage::uploadSupplementTemplate() : SettingsPage::removeSupplementTemplate();
+            flash($msg, str_contains($msg, 'nicht gespeichert') ? 'err' : (str_contains($msg, 'Achtung') ? 'warn' : 'ok'));
+            redirect($self . (isset($_SESSION['supp_template']) && $action === 'supp-upload' ? '?t=' . $_SESSION['supp_template'] : ''));
 
         case 'test-mail':
             $m = Settings::mail();
@@ -225,6 +247,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-render('partials/head', ['title' => 'Einstellungen', 'nav' => 'settings']);
+render('partials/head', ['title' => 'Einstellungen', 'nav' => 'settings', 'scripts' => $section === 'supplements' ? ['js/supplements.js'] : []]);
 render('settings', ['section' => $section, 'explicit' => $explicit, 'user' => $user]);
 render('partials/foot', ['nav' => 'settings']);

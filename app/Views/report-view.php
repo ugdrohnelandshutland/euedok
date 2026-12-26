@@ -7,6 +7,11 @@ use Euedok\Settings;
 $cenabled = $r['type']['id'] === 'incident';
 $ctitle = \Euedok\Confirmations::title($r['type']);
 $centries = \Euedok\Confirmations::entries($r, $meta);
+// Zusatzprotokolle: Knopf und Karte nur mit dem Recht und nur bei abgeschlossenen Berichten
+$zRight = $r['status'] === 'closed' && \Euedok\Auth::canUseSupplements();
+$zTemplates = $zRight ? \Euedok\Supplements::forType($r['type']['id']) : [];
+$zEntries = $zRight ? \Euedok\Supplements::entries($meta) : [];
+$zBase = base_url('reports/' . rawurlencode($r['report_number']) . '/supplements');
 
 $type = Settings::reportType($r['type']['id']) ?? ['style' => 'calm', 'lead_label' => 'Leitung'];
 $alert = ($type['style'] ?? '') === 'alert';
@@ -43,6 +48,7 @@ $actions = [
       <a class="btn" href="<?= e(base_url('reports/' . rawurlencode($r['report_number']) . '/pdf')) ?>" target="_blank" data-pdf="<?= e($r['report_number']) ?>.pdf"><?= icon('file') ?>PDF</a>
       <a class="btn" href="<?= e(base_url('reports/' . rawurlencode($r['report_number']) . '/json')) ?>"><?= icon('json') ?>JSON</a>
       <?php if ($cenabled): ?><a class="btn" href="<?= e(base_url('reports/' . rawurlencode($r['report_number']) . '/confirmations')) ?>"><?= icon('send') ?><?= e($ctitle) ?>en</a><?php endif; ?>
+      <?php if ($zTemplates): ?><button type="button" class="btn" data-pick><?= icon('plus') ?>Protokoll erstellen</button><?php endif; ?>
       <a class="btn pri" href="<?= e(base_url('reports/' . rawurlencode($r['report_number']) . '/edit')) ?>"><?= icon('edit') ?>Korrigieren</a>
     </div>
   </div>
@@ -50,6 +56,57 @@ $actions = [
   <?php if (($meta['mail']['status'] ?? '') === 'failed'): ?>
   <div class="msg warn"><?= icon('alert') ?><span style="flex:1">Mailversand fehlgeschlagen: <?= e($meta['mail']['error'] ?? '') ?></span>
     <form method="post" action="<?= e(base_url('actions/resend')) ?>" data-busy="Bericht wird erneut versendet …" data-busy-text="PDF und JSON gehen per Mail an die Empfänger."><?= csrf_field() ?><input type="hidden" name="n" value="<?= e($r['report_number']) ?>"><button class="btn sm"><?= icon('send') ?>Erneut senden</button></form></div>
+  <?php endif; ?>
+
+  <?php if ($zEntries):
+      $zMail = !empty(Settings::mail()['enabled']);
+      $zById = array_column($zTemplates, null, 'id');
+      $zLatest = [];
+      foreach ($zEntries as $z) {
+          $zLatest[$z['template_id']] = $z['file'];
+      }
+  ?>
+  <section class="card">
+    <h3><?= icon('file') ?>Zusatzprotokolle (<?= count($zEntries) ?>)</h3>
+    <div class="stack" style="gap:10px">
+      <?php foreach (array_reverse($zEntries) as $z):
+          $latest = $zLatest[$z['template_id']] === $z['file'];
+          $ok = array_filter($z['sent'] ?? [], static fn ($s) => $s['success']);
+          $lastSent = $z['sent'] ? end($z['sent']) : null;
+          $tplNow = \Euedok\Supplements::template($z['template_id']);
+      ?>
+      <div class="row" style="align-items:center;gap:8px">
+        <span style="flex:1;min-width:200px"><b><?= e($z['template_label']) ?></b> <span class="muted small">Fassung <?= (int) $z['version'] ?></span>
+          <?php if ($ok): ?><span class="bd ok">versendet</span><?php elseif ($lastSent): ?><span class="bd er">Versand fehlgeschlagen</span><?php endif; ?><br>
+          <span class="muted small"><?= e(fmt_datetime($z['created_at'])) ?> · <?= e($z['by_name']) ?><?php if ($lastSent): ?> · <?= e(fmt_datetime($lastSent['at'])) ?> an <?= e(implode(', ', $lastSent['to'])) ?><?php endif; ?></span></span>
+        <span class="zp-acts">
+          <a class="btn sm" target="_blank" data-pdf="<?= e($z['file']) ?>" href="<?= e($zBase . '/' . rawurlencode($z['file'])) ?>">PDF</a>
+          <?php if ($latest && $zMail): ?><button type="button" class="btn sm" style="grid-column:2" data-send data-file="<?= e($z['file']) ?>" data-to="<?= e($tplNow['recipient'] ?? '') ?>" data-subject="<?= e($z['template_label'] . ' vom ' . fmt_date($r['start'])) ?>">Senden</button><?php endif; ?>
+          <?php if ($latest && isset($zById[$z['template_id']])): ?><a class="btn sm" style="grid-column:3" href="<?= e($zBase . '/' . $z['template_id'] . '?correct=1') ?>">Korrigieren</a><?php endif; ?>
+        </span>
+      </div>
+      <?php endforeach; ?>
+    </div>
+  </section>
+  <div class="dlg-bg" id="supp-send" hidden>
+    <form class="dlg" method="post" action="<?= e($zBase) ?>" role="dialog" aria-modal="true" aria-labelledby="supp-send-t" data-busy="Protokoll wird versendet …">
+      <?= csrf_field() ?><input type="hidden" name="once" value="<?= e(once_issue('supplement')) ?>"><input type="hidden" name="file">
+      <h2 id="supp-send-t"><?= icon('send') ?>Protokoll senden</h2>
+      <label class="f">Empfänger <input class="in" name="to" inputmode="email" autocapitalize="none" required></label>
+      <label class="f">Betreff <input class="in" name="subject" maxlength="200" required></label>
+      <p class="hint">Anhang: <span data-att></span>. Enthält möglicherweise Gesundheitsangaben, bitte Empfänger prüfen.</p>
+      <div class="acts"><button class="btn pri"><?= icon('send') ?>Senden</button><button type="button" class="btn" data-x>Abbrechen</button></div>
+    </form>
+  </div>
+  <?php endif; ?>
+  <?php if ($zTemplates): ?>
+  <div class="dlg-bg" id="supp-pick" hidden>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="supp-pick-t">
+      <h2 id="supp-pick-t"><?= icon('file') ?>Protokoll erstellen</h2>
+      <?php foreach ($zTemplates as $t): ?><a class="btn zp-tpl" href="<?= e($zBase . '/' . $t['id']) ?>"><?= icon('file') ?><?= e($t['label']) ?></a><?php endforeach; ?>
+      <div class="acts"><button type="button" class="btn" data-x>Abbrechen</button></div>
+    </div>
+  </div>
   <?php endif; ?>
 
   <div class="grid2">

@@ -451,5 +451,5 @@
   // Zurück-Taste nach dem Absenden: Seite kommt aus dem Cache, die Sperre muss weg
   window.addEventListener('pageshow', function (ev) { if (ev.persisted && busyCtl) busyCtl.close(); });
 
-  window.EUEDOK = { api: api, toast: toast, csrf: csrf, busy: busy };
+  window.EUEDOK = { api: api, toast: toast, csrf: csrf, busy: busy, loadPdf: loadPdfJs };
 })();
