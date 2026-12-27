@@ -261,10 +261,12 @@ textarea.in{min-height:140px;resize:vertical;line-height:1.5;font-weight:500}
 .rc .blk svg.i{width:22px;height:22px}
 .rc .blk small{font-size:9.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .discard-form{display:inline-flex}
-/* Einsatzbestätigungen: zwei gleich breite Buttons, nie umgebrochen */
-.cf-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:none;min-width:0;max-width:100%}
+/* Einsatzbestätigungen: zwei gleich breite Buttons, am PC bündig mit .zp-acts, am Handy eigene volle Zeile */
+.cf-acts{width:300px;max-width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:none;align-self:flex-start}
 .cf-acts .btn{min-width:0;padding:0 10px}
-@media (max-width:360px){.cf-acts{flex:1 1 100%}.cf-acts .btn svg.i{display:none}}
+.cf-acts .btn:last-child{grid-column:2}
+@media (max-width:760px){.cf-acts{width:100%;flex:1 1 100%}.cf-acts .btn:only-child{grid-column:1}}
+@media (max-width:360px){.cf-acts .btn svg.i{display:none}}
 tr.link-row{cursor:pointer}
 @media (hover:hover){tr.link-row:hover td{background:var(--accent-soft)}}
 .ib.lbl{width:auto;min-width:42px;padding:0 10px;gap:6px;display:inline-flex;align-items:center}

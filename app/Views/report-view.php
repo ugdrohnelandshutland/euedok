@@ -58,47 +58,6 @@ $actions = [
     <form method="post" action="<?= e(base_url('actions/resend')) ?>" data-busy="Bericht wird erneut versendet …" data-busy-text="PDF und JSON gehen per Mail an die Empfänger."><?= csrf_field() ?><input type="hidden" name="n" value="<?= e($r['report_number']) ?>"><button class="btn sm"><?= icon('send') ?>Erneut senden</button></form></div>
   <?php endif; ?>
 
-  <?php if ($zEntries):
-      $zMail = !empty(Settings::mail()['enabled']);
-      $zById = array_column($zTemplates, null, 'id');
-      $zLatest = [];
-      foreach ($zEntries as $z) {
-          $zLatest[$z['template_id']] = $z['file'];
-      }
-  ?>
-  <section class="card">
-    <h3><?= icon('file') ?>Zusatzprotokolle (<?= count($zEntries) ?>)</h3>
-    <div class="stack" style="gap:10px">
-      <?php foreach (array_reverse($zEntries) as $z):
-          $latest = $zLatest[$z['template_id']] === $z['file'];
-          $ok = array_filter($z['sent'] ?? [], static fn ($s) => $s['success']);
-          $lastSent = $z['sent'] ? end($z['sent']) : null;
-          $tplNow = \Euedok\Supplements::template($z['template_id']);
-      ?>
-      <div class="row" style="align-items:center;gap:8px">
-        <span style="flex:1;min-width:200px"><b><?= e($z['template_label']) ?></b> <span class="muted small">Fassung <?= (int) $z['version'] ?></span>
-          <?php if ($ok): ?><span class="bd ok">versendet</span><?php elseif ($lastSent): ?><span class="bd er">Versand fehlgeschlagen</span><?php endif; ?><br>
-          <span class="muted small"><?= e(fmt_datetime($z['created_at'])) ?> · <?= e($z['by_name']) ?><?php if ($lastSent): ?> · <?= e(fmt_datetime($lastSent['at'])) ?> an <?= e(implode(', ', $lastSent['to'])) ?><?php endif; ?></span></span>
-        <span class="zp-acts">
-          <a class="btn sm" target="_blank" data-pdf="<?= e($z['file']) ?>" href="<?= e($zBase . '/' . rawurlencode($z['file'])) ?>">PDF</a>
-          <?php if ($latest && $zMail): ?><button type="button" class="btn sm" style="grid-column:2" data-send data-file="<?= e($z['file']) ?>" data-to="<?= e($tplNow['recipient'] ?? '') ?>" data-subject="<?= e($z['template_label'] . ' vom ' . fmt_date($r['start'])) ?>">Senden</button><?php endif; ?>
-          <?php if ($latest && isset($zById[$z['template_id']])): ?><a class="btn sm" style="grid-column:3" href="<?= e($zBase . '/' . $z['template_id'] . '?correct=1') ?>">Korrigieren</a><?php endif; ?>
-        </span>
-      </div>
-      <?php endforeach; ?>
-    </div>
-  </section>
-  <div class="dlg-bg" id="supp-send" hidden>
-    <form class="dlg" method="post" action="<?= e($zBase) ?>" role="dialog" aria-modal="true" aria-labelledby="supp-send-t" data-busy="Protokoll wird versendet …">
-      <?= csrf_field() ?><input type="hidden" name="once" value="<?= e(once_issue('supplement')) ?>"><input type="hidden" name="file">
-      <h2 id="supp-send-t"><?= icon('send') ?>Protokoll senden</h2>
-      <label class="f">Empfänger <input class="in" name="to" inputmode="email" autocapitalize="none" required></label>
-      <label class="f">Betreff <input class="in" name="subject" maxlength="200" required></label>
-      <p class="hint">Anhang: <span data-att></span>. Enthält möglicherweise Gesundheitsangaben, bitte Empfänger prüfen.</p>
-      <div class="acts"><button class="btn pri"><?= icon('send') ?>Senden</button><button type="button" class="btn" data-x>Abbrechen</button></div>
-    </form>
-  </div>
-  <?php endif; ?>
   <?php if ($zTemplates): ?>
   <div class="dlg-bg" id="supp-pick" hidden>
     <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="supp-pick-t">
@@ -166,17 +125,59 @@ $actions = [
     <div class="stack" style="gap:10px">
       <?php foreach (array_reverse($centries, true) as $i => $c): ?>
       <div class="row" style="align-items:center;gap:8px">
-        <span style="flex:1;min-width:200px"><b><?= e($c['name']) ?></b> <span class="bd <?= $c['success'] ? 'ok' : 'er' ?>"><?= $c['success'] ? 'versendet' : 'fehlgeschlagen' ?></span> <span class="muted small"><?= e(\Euedok\Reports::timeText($c, $c['from'], $c['to'])) ?></span><br>
+        <span style="flex:1;min-width:200px;overflow-wrap:anywhere"><b><?= e($c['name']) ?></b> <span class="bd <?= $c['success'] ? 'ok' : 'er' ?>"><?= $c['success'] ? 'versendet' : 'fehlgeschlagen' ?></span> <span class="muted small"><?= e(\Euedok\Reports::timeText($c, $c['from'], $c['to'])) ?></span><br>
           <span class="muted small"><?= e(fmt_datetime($c['sent_at'])) ?> · <?= e($c['email']) ?><?= !empty($c['error']) ? ' – ' . e($c['error']) : '' ?></span></span>
-        <?php // zwei gleich breite Spalten, auch ohne PDF, damit „Erneut senden“ in jeder Zeile an derselben Stelle steht ?>
+        <?php // zwei gleich breite Spalten; ohne PDF bleibt „Erneut senden“ am PC rechts, am Handy links (app.css) ?>
         <span class="cf-acts">
           <?php if (!empty($c['file'])): ?><a class="btn sm" target="_blank" data-pdf="<?= e($c['file']) ?>" href="<?= e(base_url('reports/' . rawurlencode($r['report_number']) . '/confirmations/' . rawurlencode($c['file']))) ?>"><?= icon('file') ?>PDF</a><?php endif; ?>
-          <a class="btn sm" style="grid-column:2" href="<?= e(base_url('reports/' . rawurlencode($r['report_number']) . '/confirmations?e=' . $i)) ?>"><?= icon('refresh') ?>Erneut senden</a>
+          <a class="btn sm" href="<?= e(base_url('reports/' . rawurlencode($r['report_number']) . '/confirmations?e=' . $i)) ?>"><?= icon('refresh') ?>Erneut senden</a>
         </span>
       </div>
       <?php endforeach; ?>
     </div>
   </section>
+  <?php endif; ?>
+
+  <?php if ($zEntries):
+      $zMail = !empty(Settings::mail()['enabled']);
+      $zById = array_column($zTemplates, null, 'id');
+      $zLatest = [];
+      foreach ($zEntries as $z) {
+          $zLatest[$z['template_id']] = $z['file'];
+      }
+  ?>
+  <section class="card">
+    <h3><?= icon('file') ?>Zusatzprotokolle (<?= count($zEntries) ?>)</h3>
+    <div class="stack" style="gap:10px">
+      <?php foreach (array_reverse($zEntries) as $z):
+          $latest = $zLatest[$z['template_id']] === $z['file'];
+          $ok = array_filter($z['sent'] ?? [], static fn ($s) => $s['success']);
+          $lastSent = $z['sent'] ? end($z['sent']) : null;
+          $tplNow = \Euedok\Supplements::template($z['template_id']);
+      ?>
+      <div class="row" style="align-items:center;gap:8px">
+        <span style="flex:1;min-width:200px"><b><?= e($z['template_label']) ?></b> <span class="muted small">Fassung <?= (int) $z['version'] ?></span>
+          <?php if ($ok): ?><span class="bd ok">versendet</span><?php elseif ($lastSent): ?><span class="bd er">Versand fehlgeschlagen</span><?php endif; ?><br>
+          <span class="muted small"><?= e(fmt_datetime($z['created_at'])) ?> · <?= e($z['by_name']) ?><?php if ($lastSent): ?> · <?= e(fmt_datetime($lastSent['at'])) ?> an <?= e(implode(', ', $lastSent['to'])) ?><?php endif; ?></span></span>
+        <span class="zp-acts">
+          <a class="btn sm" target="_blank" data-pdf="<?= e($z['file']) ?>" href="<?= e($zBase . '/' . rawurlencode($z['file'])) ?>">PDF</a>
+          <?php if ($latest && $zMail): ?><button type="button" class="btn sm" style="grid-column:2" data-send data-file="<?= e($z['file']) ?>" data-to="<?= e($tplNow['recipient'] ?? '') ?>" data-subject="<?= e($z['template_label'] . ' vom ' . fmt_date($r['start'])) ?>">Senden</button><?php endif; ?>
+          <?php if ($latest && isset($zById[$z['template_id']])): ?><a class="btn sm" style="grid-column:3" href="<?= e($zBase . '/' . $z['template_id'] . '?correct=1') ?>">Korrigieren</a><?php endif; ?>
+        </span>
+      </div>
+      <?php endforeach; ?>
+    </div>
+  </section>
+  <div class="dlg-bg" id="supp-send" hidden>
+    <form class="dlg" method="post" action="<?= e($zBase) ?>" role="dialog" aria-modal="true" aria-labelledby="supp-send-t" data-busy="Protokoll wird versendet …">
+      <?= csrf_field() ?><input type="hidden" name="once" value="<?= e(once_issue('supplement')) ?>"><input type="hidden" name="file">
+      <h2 id="supp-send-t"><?= icon('send') ?>Protokoll senden</h2>
+      <label class="f">Empfänger <input class="in" name="to" inputmode="email" autocapitalize="none" required></label>
+      <label class="f">Betreff <input class="in" name="subject" maxlength="200" required></label>
+      <p class="hint">Anhang: <span data-att></span>. Enthält möglicherweise Gesundheitsangaben, bitte Empfänger prüfen.</p>
+      <div class="acts"><button class="btn pri"><?= icon('send') ?>Senden</button><button type="button" class="btn" data-x>Abbrechen</button></div>
+    </form>
+  </div>
   <?php endif; ?>
 
   <section class="card">
