@@ -674,7 +674,8 @@ table.atbl{width:100%;border-collapse:collapse;font-size:14px}
   .chart:has(li:nth-child(6)) li>span{writing-mode:vertical-rl;transform:rotate(180deg);height:66px;text-align:right;font-size:12px;text-rendering:geometricPrecision}
 }
 @media (min-width:761px) and (max-width:1000px){.nav{margin-left:0}.nav a{padding:0 9px}.nav a svg.i{display:none}.usr{max-width:90px}}
-@media (max-width:760px){.bn a{min-width:0;flex:1}}
+/* flex-basis auto: gleiche Lücken zwischen den Wörtern statt gleich breiter Spalten */
+@media (max-width:760px){.bn a{min-width:0;flex:1 1 auto}}
 @media (max-width:420px){.bn a{font-size:11px}.bb .prog>span{font-size:12px;white-space:normal}}
 @media (max-width:520px){.cand b,.cand span{white-space:normal;overflow-wrap:anywhere}}
 /* Sehr schmale Geräte */
