@@ -77,6 +77,12 @@ final class MasterData
         return self::active(Settings::masterData()['alert_sources']);
     }
 
+    /** Ohne „aktiv“: nicht mehr Benötigtes wird gelöscht */
+    public static function otherUnits(): array
+    {
+        return Settings::masterData()['other_units'];
+    }
+
     /** @return array{items: array, source: string, stale: bool, fetched_at: ?string, error: ?string} */
     public static function vehicles(): array
     {

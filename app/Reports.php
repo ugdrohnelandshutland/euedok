@@ -103,14 +103,16 @@ final class Reports
         return is_array($r) ? $r : null;
     }
 
-    /** Personal und Geräte alphabetisch, nur für die Ausgabe (gespeichert wird in der Reihenfolge des Antippens). */
+    /** Personal, Geräte und weitere Einheiten alphabetisch, nur für die Ausgabe (gespeichert wird in der Reihenfolge des Antippens). */
     public static function sortLists(array $r): array
     {
         if (!empty($r['personnel'])) {
             usort($r['personnel'], [MasterData::class, 'comparePersons']);
         }
-        if (!empty($r['equipment'])) {
-            usort($r['equipment'], static fn ($a, $b) => Analysis::compareText($a['label'], $b['label']));
+        foreach (['equipment', 'other_units'] as $list) {
+            if (!empty($r[$list])) {
+                usort($r[$list], static fn ($a, $b) => Analysis::compareText($a['label'], $b['label']));
+            }
         }
         return $r;
     }
@@ -222,6 +224,9 @@ final class Reports
         ];
         if (Settings::moduleOn('vehicles')) {
             $report['vehicles'] = [];
+        }
+        if (self::hasOtherUnits($report)) {
+            $report['other_units'] = [];
         }
         if (!empty($actor['source'])) {
             // Schnellerfassung: niemand angemeldet → Pflichtfeld „Erstellt durch“
@@ -359,6 +364,11 @@ final class Reports
             }
         }
 
+        // Weitere Einheiten: ohne Schlüssel (alter Client im Cache) bei ausgeschaltetem Modul und bei Übungen bleibt das Gespeicherte
+        if (self::hasOtherUnits($report) && is_array($in['other_units'] ?? null)) {
+            $report['other_units'] = self::cleanUnits($in['other_units'], $report['other_units'] ?? []);
+        }
+
         // Personal inkl. Personenfelder
         $personFields = Settings::fields('person');
         $known = [];
@@ -453,6 +463,59 @@ final class Reports
 
         $report['field_definitions'] = array_merge($report['field_definitions'] ?? [], self::fieldDefinitions());
         return $report;
+    }
+
+    /** „Weitere Einheiten“ gibt es nur bei Einsätzen und eingeschaltetem Modul. */
+    public static function hasOtherUnits(array $report): bool
+    {
+        return Settings::moduleOn('other_units') && ($report['type']['id'] ?? '') === 'incident';
+    }
+
+    /** Weitere Einheiten: Vorauswahl (id) in Reihenfolge der Einstellungen, danach freie Eingaben (id null); ohne Dubletten. */
+    private static function cleanUnits(array $in, array $stored): array
+    {
+        $master = array_column(MasterData::otherUnits(), 'label', 'id');
+        $kept = array_column(array_filter($stored, static fn ($u) => !empty($u['id'])), 'label', 'id');
+        $byLabel = [];
+        foreach (MasterData::otherUnits() as $u) {
+            $byLabel[mb_strtolower($u['label'])] = $u['id'];
+        }
+        $ids = [];
+        $free = [];
+        foreach ($in as $u) {
+            if (!is_array($u)) {
+                continue;
+            }
+            $id = $u['id'] ?? null;
+            if (is_string($id) && (isset($master[$id]) || isset($kept[$id]))) {
+                $ids[$id] = true;
+                continue;
+            }
+            // unbekannte Kennung (bei offener Maske in den Einstellungen gelöscht): Name bleibt als freie Eingabe
+            $label = is_scalar($u['label'] ?? null) ? (string) $u['label'] : '';
+            $label = trim(mb_substr(trim(preg_replace('/\s+/u', ' ', $label) ?? ''), 0, 80));
+            if ($label === '') {
+                continue;
+            }
+            $match = $byLabel[mb_strtolower($label)] ?? null;
+            if ($match !== null) {
+                $ids[$match] = true;
+            } else {
+                $free[] = ['id' => null, 'label' => $label];
+            }
+        }
+        $out = [];
+        // + $kept: im Bericht gespeicherte, inzwischen gelöschte Kennungen bleiben gültig; gespeicherte Bezeichnung hat Vorrang
+        foreach ($master + $kept as $id => $label) {
+            if (isset($ids[$id])) {
+                $out[] = ['id' => (string) $id, 'label' => $kept[$id] ?? $label];
+            }
+        }
+        $unique = [];
+        foreach (array_merge($out, $free) as $u) {
+            $unique[mb_strtolower($u['label'])] ??= $u;
+        }
+        return array_slice(array_values($unique), 0, 50);
     }
 
     /** Abweichende Zeit einer Person oder eines Fahrzeugs: nur exakt `YYYY-MM-DDTHH:MM`; auch Werte gleich Beginn/Ende bleiben erhalten. */

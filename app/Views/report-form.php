@@ -117,6 +117,15 @@ $gearLabel = !empty($cfg['modules']['equipment']) ? 'Geräte' : 'Fahrzeuge';
       <h3><?= icon('file') ?><span class="<?= $req('narrative') ?>">Bericht / getroffene Maßnahmen</span><span class="hbs"><button type="button" class="btn sm hb" data-speech="f-narrative" hidden aria-pressed="false" aria-label="Spracheingabe starten" title="Spracheingabe starten"><?= icon('mic') ?></button><?php if (!empty($cfg['lists']['text_blocks'])): ?><button type="button" class="btn sm hb" id="tb-open" aria-label="Textbausteine einfügen" title="Textbausteine einfügen"><?= icon('text-plus') ?></button><?php endif; ?></span></h3>
       <textarea class="in narrative" id="f-narrative" rows="12" data-req="narrative" placeholder="Was ist passiert, was wurde gemacht?"></textarea>
     </div>
+    <?php if (!empty($cfg['modules']['other_units'])): ?>
+    <details class="card fieldset defects-box" id="units-box"<?= !empty($r['other_units']) ? ' open' : '' ?>>
+      <summary><?= icon('plus', 'when-closed') ?><?= icon('users', 'when-open') ?>Weitere Einheiten <span class="hint">(optional)</span><span class="r cnt" id="unit-count" hidden></span></summary>
+      <div class="stack">
+        <div class="chips" id="unit-chips"></div>
+        <div class="unit-add"><input class="in" id="unit-new" maxlength="80" autocomplete="off" enterkeyhint="done" placeholder="Andere Einheit" aria-label="Andere Einheit eintragen"><button type="button" class="btn" id="unit-add"><?= icon('plus') ?>Hinzufügen</button></div>
+      </div>
+    </details>
+    <?php endif; ?>
     <?php if (!empty($cfg['modules']['defects'])): ?>
     <details class="card fieldset defects-box" id="defects-box"<?= trim((string) ($r['defects'] ?? '')) !== '' ? ' open' : '' ?>>
       <summary><?= icon('plus', 'when-closed') ?><?= icon('alert', 'when-open') ?>Defekte / Vorfälle <span class="hint">(optional)</span><span class="hbs"><button type="button" class="btn sm hb" data-speech="f-defects" hidden aria-pressed="false" aria-label="Spracheingabe starten" title="Spracheingabe starten"><?= icon('mic') ?></button></span></summary>

@@ -50,6 +50,7 @@ Einheitsdaten, Zugangsdaten und Server-Adressen stehen nie im Repository.
 | Pflichtfelder | Konfigurierbar; Standard: Art, Beginn, Ende, Ort, Thema, mind. eine Person, Einheitsführer |
 | Einheitsführer | Wird **automatisch** gesetzt (Ersteller bzw. angemeldete Person, sonst erste eingesetzte Person) und in der Personalliste mit einem Stern markiert; „Ändern“ wählt aus den eingesetzten Personen. Gleiche Bezeichnung für alle Berichtsarten |
 | Alarmierung | Konfigurierbare Schnellauswahl **plus** freie Eingabe abweichender Quellen; frei eingegebene Quellen bleiben nur im jeweiligen Bericht (kein neuer Vorschlag) |
+| Weitere Einheiten | Optionales Modul (Standard aus), nur bei Einsätzen: welche anderen Organisationen vor Ort waren (Polizei, THW, FF Musterdorf) – **nur der Name**, Vorauswahl plus freie Eingabe, nie Pflichtfeld; freie Eingaben bleiben nur im Bericht |
 | Konfigurierbarkeit | **Alle** Listen und Einstellungen sind konfigurierbar (Personal, Geräte, Fahrzeuge, Alarmierung, Berichtsarten, Kopf/Fußzeile …) – nichts ist im Code festgeschrieben |
 | Funkloch-Schutz | Entwurf wird zusätzlich im Browser zwischengespeichert |
 | Mailversand | Abgeschlossene Berichte werden automatisch mit PDF + JSON im Anhang an die in den Einstellungen hinterlegte(n) Adresse(n) geschickt (siehe Abschnitt 7a) |
@@ -116,6 +117,11 @@ Einheitsdaten, Zugangsdaten und Server-Adressen stehen nie im Repository.
 - Frei eingegebene Quellen werden nur im Bericht gespeichert und **nicht** als neuer
   Vorschlag übernommen – die Schnellauswahl ändert sich nur über die Konfiguration
 
+**Weitere Einheiten** (nur bei Einsätzen und wenn das Modul aktiv ist)
+- Einklappbarer Kasten „Weitere Einheiten (optional)“ zwischen Bericht und Defekten, rechts „N gewählt“
+- Auswahl wie bei den Geräten (eine Spalte, ab 700 px zwei), darunter Eingabezeile mit „Hinzufügen“;
+  ein schon vorhandener Name wählt den Eintrag aus statt ihn zu doppeln
+
 **Abschließen**
 - Ein Knopf; fehlende Pflichtfelder werden klar markiert und angesprungen
 - Danach sofort PDF zum Ansehen / Teilen
@@ -162,7 +168,7 @@ durch Name der Einheit, ersten Zugang (mit Einstellungsrecht) und Grundwerte.
 
 Bereiche der Einstellungsseite: Einheit (Name, App-Name, Fußzeile) ·
 Berichtsarten & Nummern · Pflichtfelder & Module · Zusatzfelder · Personal · Geräte ·
-Fahrzeuge · Alarmierung · Mailversand · Divera247 · Zugänge · QR-Zugänge · Protokolle ·
+Fahrzeuge · Alarmierung · Weitere Einheiten · Mailversand · Divera247 · Zugänge · QR-Zugänge · Protokolle ·
 Änderungsprotokoll · Update
 
 - Name, Untertitel, App-Name (Startbildschirm), Logo (ab Release)
@@ -173,7 +179,7 @@ Fahrzeuge · Alarmierung · Mailversand · Divera247 · Zugänge · QR-Zugänge 
 - Berichtsarten (Standard: Einsatz, Übung; erweiterbar z. B. Ausbildung, Wartung) mit
   Darstellung „Einsatz (rot)“ / „Neutral (blau)“ und Divera-Quelle (Alarme / Termine / keine)
 - Nummernformat je Art (Standard: `E-{YYYY}-{NNN}`, `U-{YYYY}-{NNN}`, Zählung pro Jahr)
-- Module an/aus: Personal, Geräte, **Fahrzeuge**, Defekte/Vorfälle, Alarmierung, **Abweichende Zeiten pro Person** (Standard an), **Abweichende Zeiten pro Fahrzeug** (Standard an)
+- Module an/aus: Personal, Geräte, **Fahrzeuge**, Defekte/Vorfälle, Alarmierung, **Weitere Einheiten** (Standard aus), **Abweichende Zeiten pro Person** (Standard an), **Abweichende Zeiten pro Fahrzeug** (Standard an)
 - Pflichtfelder zum Abschließen (Standard: Art, Beginn, Ende, Ort, Thema,
   mind. eine Person, Einheitsführer)
 - **Zusatzfelder** – drei Arten, gleiche Feldtypen (Zahl, Text, Auswahl, Haken, Datum),
@@ -194,6 +200,7 @@ Fahrzeuge · Alarmierung · Mailversand · Divera247 · Zugänge · QR-Zugänge 
   - **Fahrzeuge** (optional) – EÜDOK-Liste oder live aus Divera247 (Bezeichnung,
     Funkrufname, Kennzeichen, aktiv/inaktiv) (Abschnitt 7d)
   - **Alarmierungsquellen** – Schnellauswahl-Liste
+  - **Weitere Einheiten** – Vorauswahl (Start: Polizei, Rettungsdienst, THW), löschbar statt aktiv/inaktiv; bestehende Berichte behalten gelöschte Einheiten
 
 Ausgeschiedene Personen / Geräte / Fahrzeuge werden auf *inaktiv* gesetzt, nicht gelöscht – so
 bleiben alte Berichte und Auswertungen vollständig.
@@ -230,6 +237,9 @@ Terminen, Personal und Fahrzeuge live.
 Thema/Stichwort · Alarmierung durch
 
 **Bericht / getroffene Maßnahmen** – Freitext, beliebige Länge
+
+**Weitere Einheiten** (optional) – nur Namen; im PDF direkt nach dem Bericht, alphabetisch in zwei Spalten wie die Geräte, nur wenn
+vorhanden (auch bei später ausgeschaltetem Modul)
 
 **Defekte / Vorfälle** – Freitext; Hinweis „Defekte sind sofort dem Leiter zu melden“
 
@@ -475,7 +485,8 @@ sofort erfasst werden können.
 | | Thema-Vorschläge aus früheren Berichten (würden alte Inhalte verraten) |
 
 Sichtbar sind nur die Auswahllisten, die zum Ausfüllen nötig sind: Personal (Namen),
-Geräte, Fahrzeuge, Alarmierungsquellen – und, falls Divera aktiv ist, das
+Geräte, Fahrzeuge, Alarmierungsquellen, Weitere Einheiten (nur bei aktivem Modul; deshalb dort keine
+Personennamen oder Telefonnummern) – und, falls Divera aktiv ist, das
 Popup mit Alarmen der letzten 24 h (7c).
 
 **Technik**
@@ -896,7 +907,7 @@ euedok/
     settings/                 von EÜDOK selbst geschrieben – bearbeitet wird nur über
                               die Einstellungsseite im Browser
       unit.json               Einheit: Name, Farben, Kopf/Fußzeile, Module, Nummernformat
-      master-data.json        Personal, Geräte, Fahrzeuge, Alarmierungsquellen
+      master-data.json        Personal, Geräte, Fahrzeuge, Alarmierungsquellen, Weitere Einheiten
       custom-fields.json      Berichts-, Personen- und Fahrzeugfelder
       users.json              Zugänge (Passwort-Hashes, Rechte)
       qr-access.json          QR-Zugänge (Schlüssel-Hash, PIN-Hash, aktiv)
@@ -953,7 +964,7 @@ beginnen danach wieder bei `…-001`.
   Feldbezeichnungen (`label`), PDF-Inhalt, Mails, diese Dokumentation.
 - **Begriffe:** Einsatz = `incident`, Übung = `exercise`, Bericht = `report`,
   Personal = `personnel`, Geräte = `equipment`, Fahrzeuge = `vehicles`,
-  Alarmierung = `alert_source`, Einsatzleitung = `lead`, Zusatzfelder = `custom_fields`,
+  Alarmierung = `alert_source`, Weitere Einheiten = `other_units`, Einsatzleitung = `lead`, Zusatzfelder = `custom_fields`,
   Verlauf = `history`, Entwurf = `draft`, Abgeschlossen = `closed`,
   Divera-Termin = `event`, Schnellerfassung = `quick-entry`.
 - **Einzige Ausnahme – Dateinamen der Berichte auf Deutsch**, weil sie per Mail
@@ -1073,6 +1084,10 @@ Repository), das Passwort wird bei jedem Lauf abgefragt.
     { "id": "ils", "label": "ILS Musterkreis" },
     { "id": "police", "label": "Polizei" }
   ],
+  "other_units": [
+    { "id": "police", "label": "Polizei" },
+    { "id": "thw", "label": "THW" }
+  ],
   "subject_groups": [
     { "id": "brand", "label": "Brand", "keywords": "Brand, Rauch", "active": true }
   ]
@@ -1092,6 +1107,10 @@ Repository), das Passwort wird bei jedem Lauf abgefragt.
   "location": "Musterstadt, Mühlbachauen",
   "subject": "Vermisste Person",
   "alert_source": { "id": "ils", "label": "ILS Musterkreis" },
+  "other_units": [
+    { "id": "police", "label": "Polizei" },
+    { "id": null, "label": "Tierarzt" }
+  ],
   "narrative": "…",
   "defects": "",
   "equipment": [
@@ -1143,6 +1162,8 @@ UI: Auswahl-Chips bleiben reine An/Aus-Schalter (nur ein Uhr-Punkt als Overlay b
 - IDs **und** Bezeichnungen (`label`) werden gespeichert, damit Berichte auch nach
   Änderungen an den Stammdaten korrekt lesbar und auswertbar bleiben.
 - Frei eingegebene Alarmierung: `{ "id": null, "label": "Bergwacht Musterstadt" }`
+- Weitere Einheiten: freie Eingabe mit `"id": null`; die gespeicherte `label` bleibt auch nach Umbenennen in den
+  Einstellungen; `other_units` fehlt, wenn das Modul nie genutzt wurde, und bei Übungen
 - Personal aus Divera247: ID `div-<Divera-Benutzer-ID>` plus `divera_id`; Fahrzeuge aus
   Divera entsprechend `div-veh-<ID>` mit `"source": "divera"`, eigene mit `"source": "local"`
 - Feldwerte stehen je Person/Fahrzeug unter `fields`; `field_definitions` hält Bezeichnung
@@ -1197,7 +1218,7 @@ Mailversand · **QR-Schnellerfassung** inkl. Verwaltung und Druckvorlage ·
 **Fahrzeug-Modul** · **Divera247: Einsatz- und Übungsdaten, Personal und Fahrzeuge live** ·
 Übersicht · ZIP-Export · Zusatzfelder (Berichts-, Personen-, Fahrzeugfelder) ·
 **Einstellungsseite im Browser für alle Einstellungen** (Einheit, Berichtsarten,
-Pflichtfelder, Module, Zusatzfelder, Personal, Geräte, Fahrzeuge, Alarmierung,
+Pflichtfelder, Module, Zusatzfelder, Personal, Geräte, Fahrzeuge, Alarmierung, Weitere Einheiten,
 Mailversand, Divera247, Zugänge, QR-Zugänge) · **Einrichtungsassistent**
 (startet komplett leer, ohne Preset und ohne Demodaten)
 

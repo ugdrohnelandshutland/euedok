@@ -22,29 +22,30 @@ $mv = '<span class="mv"><button type="button" data-move="up" aria-label="nach ob
 $cell = static fn (string $label, string $control, string $cls = '') => '<label class="cell ' . $cls . '"><span class="cl">' . e($label) . '</span>' . $control . '</label>';
 $swCell = static fn (string $label, string $name, bool $on, string $extra = '') => '<label class="cell sw-cell" title="' . e($label) . '"><span class="cl">' . e($label) . '</span>' . $sw($name, $on, $extra) . '</label>';
 $mvCell = '<div class="cell mv-cell"><span class="cl">Reihenfolge</span>' . $mv . '</div>';
+$delCell = static fn (string $title) => '<div class="cell mv-cell"><span class="cl">Reihenfolge</span><span class="tb-ed">' . $mv . '<button type="button" class="tb-del" data-remove-field aria-label="' . e($title) . '" title="' . e($title) . '">' . icon('x') . '</button></span></div>';
 
 /**
- * Einfache Liste: Bezeichnung (+ Zusatzspalten) + aktiv + Reihenfolge.
+ * Einfache Liste: Bezeichnung (+ Zusatzspalten) + aktiv + Reihenfolge; mit $deletable Löschen statt „aktiv“.
  * @param array<string,string> $cols Schlüssel → Überschrift (erste Spalte = Bezeichnung)
  */
-$listEditor = static function (string $name, array $items, array $cols, bool $sortable = false) use ($cell, $swCell, $mvCell): string {
-    $grid = 'grid-template-columns:' . implode(' ', array_map(static fn ($k) => $k === 'keywords' ? 'minmax(0,2fr)' : 'minmax(0,1fr)', array_keys($cols))) . ' 64px 80px';
-    $row = static function ($idx, array $it) use ($cols, $name, $cell, $swCell, $mvCell, $grid): string {
-        $h = '<div class="ed-row' . (empty($it['active']) && isset($it['id']) ? ' inactive' : '') . '" style="' . $grid . '">';
+$listEditor = static function (string $name, array $items, array $cols, bool $sortable = false, bool $deletable = false) use ($cell, $swCell, $mvCell, $delCell): string {
+    $grid = 'grid-template-columns:' . implode(' ', array_map(static fn ($k) => $k === 'keywords' ? 'minmax(0,2fr)' : 'minmax(0,1fr)', array_keys($cols))) . ($deletable ? ' 124px' : ' 64px 80px');
+    $row = static function ($idx, array $it) use ($cols, $name, $cell, $swCell, $mvCell, $delCell, $deletable, $grid): string {
+        $h = '<div class="ed-row' . (!$deletable && empty($it['active']) && isset($it['id']) ? ' inactive' : '') . '" style="' . $grid . '">';
         $h .= '<input type="hidden" name="' . $name . '[' . $idx . '][id]" value="' . e($it['id'] ?? '') . '">';
         $first = true;
         foreach ($cols as $k => $title) {
             $h .= $cell($title, '<input class="in"' . ($k === 'email' ? ' type="email" inputmode="email" autocapitalize="none"' : ($k === 'keywords' ? ' maxlength="500"' : '')) . ' name="' . $name . '[' . $idx . '][' . $k . ']" value="' . e($it[$k] ?? '') . '" placeholder="' . e($title) . '">', $first || $k === 'email' || $k === 'keywords' ? 'wide' : '');
             $first = false;
         }
-        $h .= $swCell('aktiv', $name . '[' . $idx . '][active]', !isset($it['id']) || !empty($it['active'])) . $mvCell . '</div>';
+        $h .= ($deletable ? $delCell('Eintrag löschen') : $swCell('aktiv', $name . '[' . $idx . '][active]', !isset($it['id']) || !empty($it['active'])) . $mvCell) . '</div>';
         return $h;
     };
     $out = '<div class="ed-head" style="' . $grid . '">';
     foreach ($cols as $title) {
         $out .= '<span>' . e($title) . '</span>';
     }
-    $out .= '<span>aktiv</span><span></span></div><div id="list-' . $name . '">';
+    $out .= ($deletable ? '' : '<span>aktiv</span>') . '<span></span></div><div id="list-' . $name . '">';
     foreach (array_values($items) as $i => $it) {
         $out .= $row($i, $it);
     }
@@ -150,6 +151,7 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
           <?= $toggle('mod_equipment', $unit['modules']['equipment'], 'Geräte', 'Eingesetzte Geräte als Kacheln') ?>
           <?= $toggle('mod_vehicles', $unit['modules']['vehicles'], 'Fahrzeuge', 'Eingesetzte Fahrzeuge mit Fahrzeugfeldern') ?>
           <?= $toggle('mod_defects', $unit['modules']['defects'], 'Defekte / Vorfälle', 'Freitext mit Hinweis') ?>
+          <?= $toggle('mod_other_units', $unit['modules']['other_units'], 'Weitere Einheiten', 'Nur bei Einsätzen: beteiligte Einheiten wie Polizei oder THW, Vorauswahl plus freie Eingabe') ?>
           <?= $toggle('mod_alert_source', $unit['modules']['alert_source'], 'Alarmierung', 'Schnellauswahl plus freie Eingabe') ?>
           <?= $toggle('mod_person_times', $unit['modules']['person_times'], 'Abweichende Zeiten pro Person', 'Später gekommen / früher gegangen, per Zeit-Knopf an der eingesetzten Person') ?>
           <?= $toggle('mod_vehicle_times', $unit['modules']['vehicle_times'], 'Abweichende Zeiten pro Fahrzeug', 'Später ausgerückt / früher eingerückt, per Zeit-Knopf am eingesetzten Fahrzeug') ?>
@@ -234,7 +236,7 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
 <?php elseif ($section === 'textblocks'): ?>
       <?php
       $tbGrid = 'grid-template-columns:minmax(0,1fr) minmax(0,1fr) 64px 124px';
-      $tbMv = '<div class="cell mv-cell"><span class="cl">Reihenfolge</span><span class="tb-ed">' . $mv . '<button type="button" class="tb-del" data-remove-field aria-label="Baustein entfernen" title="Baustein entfernen">' . icon('x') . '</button></span></div>';
+      $tbMv = $delCell('Baustein entfernen');
       $tbRow = static function ($i, array $b) use ($cell, $swCell, $tbMv, $tbGrid): string {
           $n = 'text_blocks[' . $i . ']';
           return '<div class="ed-row' . (isset($b['id']) && empty($b['active']) ? ' inactive' : '') . '" style="' . $tbGrid . '">'
@@ -306,6 +308,16 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
         <h3><?= icon('radio') ?>Alarmierungsquellen (Schnellauswahl)</h3>
         <p class="hint" style="margin-bottom:10px">Frei eingegebene Quellen im Bericht werden hier nicht übernommen.</p>
         <?= $listEditor('alert_sources', $md['alert_sources'], ['label' => 'Bezeichnung']) ?>
+        <div style="margin-top:14px"><button class="btn pri"><?= icon('check') ?>Speichern</button></div>
+      </form>
+
+<?php elseif ($section === 'units'): ?>
+      <?php if (!Settings::moduleOn('other_units')): ?><div class="msg warn"><?= icon('alert') ?><span>Das Modul „Weitere Einheiten“ ist aus (Pflichtfelder &amp; Module).</span></div><?php endif; ?>
+      <form method="post" action="<?= $action('save') ?>" class="card">
+        <?= csrf_field() ?>
+        <h3><?= icon('users') ?>Weitere Einheiten (Vorauswahl)</h3>
+        <p class="hint" style="margin-bottom:10px">Nur bei Einsätzen, nicht bei Übungen. Bei aktivem Modul sind die Namen ohne Anmeldung in der QR-Schnellerfassung sichtbar – deshalb keine Personennamen oder Telefonnummern. Seltene Einheiten müssen hier nicht stehen, sie lassen sich im Bericht eintippen. Mit × entfernte Einheiten werden erst beim Speichern gelöscht; bestehende Berichte behalten sie.</p>
+        <?= $listEditor('other_units', $md['other_units'], ['label' => 'Bezeichnung'], true, true) ?>
         <div style="margin-top:14px"><button class="btn pri"><?= icon('check') ?>Speichern</button></div>
       </form>
 

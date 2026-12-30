@@ -40,6 +40,7 @@ Alle Daten bleiben auf dem eigenen Server.
   wenn die Fahrzeugliste aus Divera kommt; nicht alarmierte, aber mitgefahrene Fahrzeuge werden bei der
   Alarm-Übernahme ergänzt
 - Eigene Formularfelder, z. B. Atemschutz-Minuten
+- Weitere Einheiten (z. B. Polizei, THW) per Antippen oder freier Eingabe erfassen (zuschaltbares Modul, nur bei Einsätzen)
 - QR-Schnellerfassung am Fahrzeug, optional mit PIN, ohne eigene Anmeldung
 
 **Ablegen und versenden**

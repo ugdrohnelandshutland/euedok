@@ -201,12 +201,12 @@ textarea.in{min-height:140px;resize:vertical;line-height:1.5;font-weight:500}
 .swap-row .seg button{min-height:40px;padding:0 9px;font-size:14px}
 .swap-row .seg button[disabled]{color:var(--muted);cursor:default}
 @media (hover:hover){.chip:not(.on):hover{border-color:var(--accent)}}
-#people-chips,#equip-chips{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
-@media (min-width:700px){#people-chips,#equip-chips{grid-template-columns:repeat(2,minmax(0,1fr))}}
-#people-chips .chip,#equip-chips .chip{width:100%;min-width:0;justify-content:flex-start;text-align:left}
-#people-chips .nm,#equip-chips .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#equip-chips .chip{padding:4px 10px}
-#equip-chips .nm{white-space:normal;line-height:1.25}
+#people-chips,#equip-chips,#unit-chips{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+@media (min-width:700px){#people-chips,#equip-chips,#unit-chips{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#people-chips .chip,#equip-chips .chip,#unit-chips .chip{width:100%;min-width:0;justify-content:flex-start;text-align:left}
+#people-chips .nm,#equip-chips .nm,#unit-chips .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#equip-chips .chip,#unit-chips .chip{padding:4px 10px}
+#equip-chips .nm,#unit-chips .nm{white-space:normal;line-height:1.25}
 #people-chips .chip .av .i{width:16px;height:16px}
 #people-chips [data-people-all],#people-chips .hint{grid-column:1/-1}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
@@ -371,6 +371,12 @@ body.report{background:var(--ground)}
 @keyframes mic-pulse{50%{box-shadow:0 0 0 4px var(--fault-soft)}}
 @media (prefers-reduced-motion:reduce){[data-speech].on{animation:none}}
 .defects-box summary .hint{font-weight:500}
+.defects-box summary .r{margin-left:auto;white-space:nowrap}
+#unit-chips:empty{display:none}
+.unit-add{display:flex;gap:8px}
+.unit-add .in{flex:1;min-width:0}
+@media (max-width:359px){.unit-add{flex-direction:column}} /* sonst ist der Platzhalter abgeschnitten */
+@media (max-width:420px){#attach-camera,#attach-gallery{flex-basis:100%}} /* nebeneinander zu breit für „Aus Galerie wählen“ */
 .defects-box:not([open]) summary{color:var(--accent)}
 .defects-box .when-open{display:none}
 .defects-box[open] .when-open{display:block}

@@ -18,6 +18,7 @@ final class SettingsPage
         'equipment' => ['Geräte', 'box', 'Stammdaten'],
         'vehicles' => ['Fahrzeuge', 'truck', 'Stammdaten'],
         'alerts' => ['Alarmierung', 'radio', 'Stammdaten'],
+        'units' => ['Weitere Einheiten', 'users', 'Stammdaten'],
         'mail' => ['Mailversand', 'mail', 'Versand & Anbindung'],
         'confirmation' => ['Einsatzbestätigung', 'send', 'Versand & Anbindung'],
         'supplements' => ['Zusatzprotokolle', 'file', 'Versand & Anbindung'],
@@ -66,6 +67,7 @@ final class SettingsPage
             'textblocks' => self::saveTextBlocks(),
             'analysis' => self::saveList('subject_groups', 'label', ['keywords'], 'Schlagwort-Gruppen'),
             'alerts' => self::saveList('alert_sources', 'label', [], 'Alarmierungsquellen'),
+            'units' => self::saveOtherUnits(),
             'mail' => self::saveMail(),
             'confirmation' => self::saveConfirmation(),
             'supplements' => self::saveSupplements(),
@@ -310,6 +312,29 @@ final class SettingsPage
         $new['text_blocks'] = $list;
         Settings::save('master-data', $new, 'Textbausteine: ' . count($list) . ' Einträge');
         return 'Textbausteine gespeichert.';
+    }
+
+    /** Wie Textbausteine: was in der Liste fehlt, ist gelöscht (Berichte behalten ihre Bezeichnung). */
+    private static function saveOtherUnits(): string
+    {
+        $list = [];
+        $seen = [];
+        foreach (self::rows('other_units') as $row) {
+            $label = self::s($row, 'label', 80);
+            $key = mb_strtolower($label);
+            if ($label === '' || isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $ids = array_column($list, 'id');
+            $id = self::s($row, 'id', 60);
+            if ($id === '' || in_array($id, $ids, true)) {
+                $id = unique_id(slugify($label), $ids);
+            }
+            $list[] = ['id' => $id, 'label' => $label];
+        }
+        Settings::save('master-data', ['other_units' => $list] + Settings::masterData(), 'Weitere Einheiten: ' . count($list) . ' Einträge');
+        return 'Weitere Einheiten gespeichert.';
     }
 
     private static function saveVehicles(): string

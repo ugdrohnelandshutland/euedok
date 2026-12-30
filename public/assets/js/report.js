@@ -42,6 +42,7 @@
     personnel: (R.personnel || []).map(pEntry),
     lead: R.lead,
     vehicles: (R.vehicles || []).map(vEntry),
+    other_units: R.other_units || [],
     custom_fields: R.custom_fields && !Array.isArray(R.custom_fields) ? R.custom_fields : {},
     created_by: R.created_by ? R.created_by.id : null,
     attachments: (R.attachments || []).map(function (a) { return { file: a.file, caption: a.caption || '' }; })
@@ -771,6 +772,75 @@
     });
   }
 
+  /* ---------- Weitere Einheiten ---------- */
+  // Liste der Seite: abgewählte freie Einträge bleiben bis zum Neuladen sichtbar, gespeichert wird nur „on“
+  var units = [];
+  function unitIndex(label) {
+    var l = label.toLowerCase();
+    for (var i = 0; i < units.length; i++) if (units[i].label.toLowerCase() === l) return i;
+    return -1;
+  }
+  function unitChip(u, i) {
+    return '<button type="button" class="chip' + (u.on ? ' on' : '') + '" data-unit="' + i + '" aria-pressed="' + u.on + '">' + ic(u.on ? 'check' : 'plus', 'tick') + '<span class="nm">' + esc(u.label) + '</span></button>';
+  }
+  function unitCount() {
+    var n = data.other_units.length, c = $('unit-count');
+    c.textContent = n + ' gewählt';
+    c.hidden = !n && !$('units-box').open; // offen immer zeigen, sonst springt die Zeile beim ersten Antippen
+  }
+  function renderUnits() {
+    if (!$('units-box')) return;
+    units = cfg.lists.other_units.map(function (u) { return { id: u.id, label: u.label, on: false }; });
+    data.other_units.forEach(function (s) {
+      var i = -1;
+      if (s.id) units.forEach(function (u, k) { if (u.id === s.id) i = k; });
+      if (i < 0) i = unitIndex(s.label); // frei eingetragen oder gelöscht und neu angelegt
+      if (i < 0) i = units.push({ id: s.id, label: s.label }) - 1;
+      units[i].on = true;
+      if (s.id) units[i].label = s.label; // gespeicherte Bezeichnung gilt, auch nach Umbenennen
+    });
+    $('unit-chips').innerHTML = units.map(unitChip).join('');
+    if (data.other_units.length) $('units-box').open = true;
+    unitCount();
+  }
+  // nur diesen Chip umschalten, wie bei den Geräten
+  function setUnit(i, on) {
+    units[i].on = on;
+    var b = $('unit-chips').children[i];
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+    b.querySelector('use').setAttribute('href', cfg.urls.sprite + '#i-' + (on ? 'check' : 'plus'));
+    data.other_units = units.filter(function (u) { return u.on; }).map(function (u) { return { id: u.id, label: u.label }; });
+    unitCount();
+    changed();
+  }
+  function addUnit() {
+    var inp = $('unit-new');
+    var label = inp ? inp.value.replace(/\s+/g, ' ').trim() : '';
+    if (!label) return;
+    inp.value = '';
+    var i = unitIndex(label);
+    if (i < 0) {
+      i = units.push({ id: null, label: label, on: false }) - 1;
+      $('unit-chips').insertAdjacentHTML('beforeend', unitChip(units[i], i));
+    }
+    setUnit(i, true);
+  }
+  if ($('units-box')) {
+    $('units-box').addEventListener('toggle', unitCount);
+    $('unit-chips').addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-unit]');
+      if (b) { var i = +b.getAttribute('data-unit'); setUnit(i, !units[i].on); }
+    });
+    $('unit-new').addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); addUnit(); }
+    });
+    $('unit-new').addEventListener('change', addUnit); // getippt, aber nicht hinzugefügt
+    // ohne blur/change vor dem Klick: sonst rutscht der Knopf unter dem Finger weg
+    $('unit-add').addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+    $('unit-add').addEventListener('click', function () { addUnit(); $('unit-new').focus(); });
+  }
+
   /* ---------- Fahrzeuge ---------- */
   function renderVehicles() {
     var box = $('veh-list');
@@ -1227,6 +1297,7 @@
 
   $('btn-close').addEventListener('click', function () {
     if (attachBusy > 0) { toast('Bitte kurz warten, Bilder werden noch hochgeladen.', 'warn'); return; }
+    addUnit(); // iOS nimmt beim Antippen eines Knopfs den Fokus nicht weg
     var miss = missingList();
     if (data.personnel.some(function (p) { return timeIssue(p); })) miss.push('ptime');
     if (data.vehicles.some(vTimeIssue)) miss.push('vtime');
@@ -1283,6 +1354,7 @@
   // Einheitsführer beim Öffnen automatisch gesetzt (ältere Entwürfe) → speichern
   if (data.lead && data.lead !== R.lead && cfg.status === 'draft') setTimeout(changed, 0);
   renderEquipment();
+  renderUnits();
   renderVehicles();
   showPane(tabs[0].getAttribute('data-pane'), false);
 
@@ -1295,7 +1367,7 @@
           ['start', 'end', 'location', 'subject', 'narrative', 'defects'].forEach(function (k) { var el = $('f-' + k); if (el) el.value = data[k] || ''; });
           if (cb) cb.value = data.created_by || '';
           data.personnel.forEach(function (p) { if (!peopleById[p.id]) peopleById[p.id] = { id: p.id, name: p.name }; });
-          duration(); renderAlert(); renderReportFields(); renderPeople(); renderEquipment(); renderVehicles(); openDefects(); banner('restore'); changed(); } },
+          duration(); renderAlert(); renderReportFields(); renderPeople(); renderEquipment(); renderUnits(); renderVehicles(); openDefects(); banner('restore'); changed(); } },
         { text: 'Verwerfen', fn: function () { clearBackup(); banner('restore'); } }
       ]);
     } else if (bk) {

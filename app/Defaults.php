@@ -33,6 +33,7 @@ final class Defaults
                 'person_times' => true,
                 'vehicle_times' => true,
                 'attachments' => false,
+                'other_units' => false,
             ],
             'required_fields' => ['type', 'start', 'end', 'location', 'subject', 'personnel', 'lead'],
             'defects_hint' => 'Defekte sind sofort dem Leiter zu melden.',
@@ -44,7 +45,17 @@ final class Defaults
     public static function masterData(): array
     {
         // text_blocks und subject_groups nur bei fehlendem Schlüssel gesät (Settings::merge): eine bewusst geleerte Liste bleibt leer
-        return ['personnel' => [], 'equipment' => [], 'vehicles' => [], 'alert_sources' => [], 'text_blocks' => self::textBlocks(), 'subject_groups' => self::subjectGroups()];
+        return ['personnel' => [], 'equipment' => [], 'vehicles' => [], 'alert_sources' => [], 'other_units' => self::otherUnits(), 'text_blocks' => self::textBlocks(), 'subject_groups' => self::subjectGroups()];
+    }
+
+    /** Startwerte „Weitere Einheiten“ */
+    public static function otherUnits(): array
+    {
+        return [
+            ['id' => 'police', 'label' => 'Polizei'],
+            ['id' => 'rescue-service', 'label' => 'Rettungsdienst'],
+            ['id' => 'thw', 'label' => 'THW'],
+        ];
     }
 
     /** Schlagwort-Gruppen der Auswertungen; keywords mit Komma getrennt, der erste Treffer von oben zählt */

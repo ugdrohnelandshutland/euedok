@@ -96,6 +96,7 @@ $actions = [
   </div>
 
   <section class="card"><h3><?= icon('file') ?>Bericht / getroffene Maßnahmen</h3><div class="prose"><?= e($r['narrative'] ?: '–') ?></div></section>
+  <?php if (!empty($r['other_units'])): ?><section class="card"><h3><?= icon('users') ?>Weitere Einheiten</h3><div class="chips"><?php foreach ($r['other_units'] as $u): ?><span class="chip" style="cursor:default"><?= e($u['label']) ?></span><?php endforeach; ?></div></section><?php endif; ?>
   <?php if (trim($r['defects']) !== ''): ?><section class="card"><h3><?= icon('alert') ?>Defekte / Vorfälle</h3><div class="prose"><?= e($r['defects']) ?></div></section><?php endif; ?>
 
   <?php if (!empty($r['attachments'])): ?>

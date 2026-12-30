@@ -125,6 +125,15 @@ final class Pdf
             return '<tr><td colspan="' . $cols . '" class="hd">' . $sec . ' · ' . self::h($title) . '</td></tr>';
         };
 
+        // Angekreuzte Liste in zwei Spalten (Geräte, weitere Einheiten)
+        $checked = static function (array $items) use ($h): string {
+            $rows = '';
+            foreach (array_chunk($items, 2) as $pair) {
+                $rows .= '<tr><td width="50%">☒ ' . $h($pair[0]['label']) . '</td><td width="50%">' . (isset($pair[1]) ? '☒ ' . $h($pair[1]['label']) : '') . '</td></tr>';
+            }
+            return $rows;
+        };
+
         $css = '<style>
             body{font-family:dejavusans;font-size:9pt;color:#000;line-height:1.4}
             table.g{width:100%;border-collapse:collapse}
@@ -166,11 +175,15 @@ final class Pdf
         }
         $html .= '</table>';
 
-        /* 2 · Bericht, 3 · Defekte */
+        /* 2 · Bericht, weitere Einheiten, Defekte */
         $html .= '<table class="g gap">' . $hd('Bericht / getroffene Maßnahmen')
             . '<tr><td style="height:32mm">' . (trim($r['narrative']) !== '' ? self::para($r['narrative']) : '–') . '</td></tr>';
+        // unabhängig vom Modul: Gespeichertes bleibt im PDF
+        if (!empty($r['other_units'])) {
+            $html .= '</table><table class="g gap">' . $hd('Weitere Einheiten', 2) . $checked($r['other_units']);
+        }
         if (Settings::moduleOn('defects') || trim($r['defects']) !== '') {
-            $html .= $hd('Defekte / Vorfälle') . '<tr><td>' . (trim($r['defects']) !== '' ? self::para($r['defects']) : 'keine') . '</td></tr>';
+            $html .= (!empty($r['other_units']) ? '</table><table class="g gap">' : '') . $hd('Defekte / Vorfälle') . '<tr><td>' . (trim($r['defects']) !== '' ? self::para($r['defects']) : 'keine') . '</td></tr>';
         }
         $html .= '</table>';
 
@@ -246,11 +259,7 @@ final class Pdf
         /* 5 · Geräte, 6 · Fahrzeuge – nebeneinander, wenn beides vorhanden */
         $eq = '';
         if (!empty($r['equipment'])) {
-            $eq = '<table class="g">' . $hd('Geräte', 2);
-            foreach (array_chunk($r['equipment'], 2) as $pair) {
-                $eq .= '<tr><td width="50%">☒ ' . $h($pair[0]['label']) . '</td><td width="50%">' . (isset($pair[1]) ? '☒ ' . $h($pair[1]['label']) : '') . '</td></tr>';
-            }
-            $eq .= '</table>';
+            $eq = '<table class="g">' . $hd('Geräte', 2) . $checked($r['equipment']) . '</table>';
         }
         $ve = '';
         if (!empty($r['vehicles'])) {

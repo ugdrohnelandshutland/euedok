@@ -27,7 +27,7 @@ final class FormConfig
             'updated_at' => $meta['updated_at'] ?? null,
             'report' => $report,
             'type' => ['id' => $type['id'], 'label' => $type['label'], 'style' => $type['style'] ?? 'calm', 'lead_label' => $type['lead_label'] ?? 'Leitung', 'title' => Reports::documentTitle($type)],
-            'modules' => $unit['modules'],
+            'modules' => ['other_units' => Reports::hasOtherUnits($report)] + $unit['modules'],
             'required' => $unit['required_fields'],
             'required_labels' => Reports::requiredLabels(),
             'defects_hint' => $unit['defects_hint'],
@@ -50,6 +50,8 @@ final class FormConfig
                     'fetched_at' => $vehicles['fetched_at'] ?? null,
                 ],
                 'alert_sources' => $strip(MasterData::alertSources(), ['id', 'label']),
+                // nur bei aktivem Modul: die Namen sind auch über die QR-Schnellerfassung sichtbar
+                'other_units' => Reports::hasOtherUnits($report) ? $strip(MasterData::otherUnits(), ['id', 'label']) : [],
                 'text_blocks' => $strip(MasterData::textBlocks(), ['id', 'name', 'group', 'text']),
             ],
             // Thema-Vorschläge nur für Angemeldete (würden über QR alte Inhalte verraten)
