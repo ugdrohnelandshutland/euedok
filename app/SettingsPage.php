@@ -172,11 +172,16 @@ final class SettingsPage
             }
         }
         $u['required_fields'] = $req;
+        $min = (int) post_str('station_minutes');
+        $u['station_minutes'] = $min > 0 ? min(Reports::STATION_MAX, $min) : $old['station_minutes'];
         $mods = [];
         foreach ($u['modules'] as $m => $on) {
             if (($old['modules'][$m] ?? null) !== $on) {
                 $mods[] = $m . ': ' . ($on ? 'ein' : 'aus');
             }
+        }
+        if ($u['station_minutes'] !== $old['station_minutes']) {
+            $mods[] = 'station_minutes: ' . $u['station_minutes'];
         }
         Settings::save('unit', $u, 'Module/Pflichtfelder: ' . ($mods ? implode(', ', $mods) : 'keine Änderung') . ' · Pflicht: ' . implode(', ', $req));
         return 'Module und Pflichtfelder gespeichert.';

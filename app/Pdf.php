@@ -38,6 +38,22 @@ final class Pdf
         return nl2br(self::h($s));
     }
 
+    /** Zeile unter dem Namen: Haus = am Gerätehaus verblieben, sonst Uhr. mPDF vererbt SVG-Attribute nicht, deshalb stehen sie an jeder Form. */
+    private static function timeLine(array $p, array $r): string
+    {
+        $time = Reports::timeText($p, $r['start'], $r['end']);
+        if ($time === '') {
+            return '';
+        }
+        $a = ' fill="none" stroke="#3b5063" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">'
+            . (isset($p['at_station'])
+                ? '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"' . $a
+                : '<circle cx="12" cy="12" r="10"' . $a . '<polyline points="12 6 12 12 16 14"' . $a)
+            . '</svg>';
+        return '<br><span class="pt"><img src="data:image/svg+xml;base64,' . base64_encode($svg) . '" style="width:7.5pt;height:7.5pt;vertical-align:middle"> ' . self::h($time) . '</span>';
+    }
+
     private static function fieldValue(array $def, mixed $v): string
     {
         return $v === null || $v === '' ? '–' : self::h(self::fieldText($def, $v));
@@ -229,8 +245,7 @@ final class Pdf
                     return '<td class="nr"></td><td></td>' . str_repeat('<td></td>', count($pf));
                 }
                 // abweichende Zeit nur, wenn gespeichert (auch bei ausgeschaltetem Modul)
-                $time = Reports::timeText($p, $r['start'], $r['end']);
-                $c = '<td class="nr">' . $nr . '</td><td>' . $h($p['name']) . ($time !== '' ? '<br><span class="pt">' . $h($time) . '</span>' : '') . '</td>';
+                $c = '<td class="nr">' . $nr . '</td><td>' . $h($p['name']) . self::timeLine($p, $r) . '</td>';
                 foreach ($pf as $fid => $d) {
                     $v = $p['fields'][$fid] ?? null;
                     $c .= '<td class="n">' . ($v === null || $v === '' ? '–' : self::fieldValue(['unit' => ''] + $d, $v)) . '</td>';
@@ -272,8 +287,7 @@ final class Pdf
             foreach ($r['vehicles'] as $v) {
                 $full = MasterData::findVehicle($v['id']);
                 $call = trim((string) ($full['radio_call_sign'] ?? ''));
-                $time = Reports::timeText($v, $r['start'], $r['end']); // nur wenn gespeichert, wie beim Personal
-                $ve .= '<tr><td>' . $h($v['label']) . ($time !== '' ? '<br><span class="pt">' . $h($time) . '</span>' : '') . '</td><td>' . ($call !== '' ? $h($call) : '–') . '</td>';
+                $ve .= '<tr><td>' . $h($v['label']) . self::timeLine($v, $r) . '</td><td>' . ($call !== '' ? $h($call) : '–') . '</td>';
                 foreach ($vf as $fid => $d) {
                     $val = $v['fields'][$fid] ?? null;
                     $ve .= '<td class="n">' . ($val === null || $val === '' ? '–' : $h(is_float($val) ? number_format($val, 1, ',', '.') : (string) $val)) . '</td>';

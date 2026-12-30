@@ -31,7 +31,7 @@
   function isReq(f) { return cfg.required.indexOf(f) > -1; }
   // abweichende Zeit (from/to) nur übernehmen, wenn gesetzt – sonst keine leeren Schlüssel
   function withTimes(o, x) { if (x.from) o.from = x.from; if (x.to) o.to = x.to; return o; }
-  function pEntry(p) { return withTimes({ id: p.id, name: p.name, divera_id: p.divera_id, fields: p.fields || {} }, p); }
+  function pEntry(p) { var o = withTimes({ id: p.id, name: p.name, divera_id: p.divera_id, fields: p.fields || {} }, p); if (p.at_station != null) o.at_station = p.at_station; return o; }
   function vEntry(v) { var o = withTimes({ id: v.id, label: v.label, source: v.source, fields: v.fields || {} }, v); if (v.status_added) o.status_added = true; if (v.status_times) o.status_times = v.status_times; return o; } // status_times: nur mitführen, nie anzeigen
 
   /* ---------- Zustand ---------- */
@@ -200,7 +200,7 @@
   });
   duration();
   // Beginn/Ende geändert → Hinweis an Personen, deren abweichende Zeit nicht mehr passt
-  function rangeChanged() { duration(); if (data.personnel.some(hasTime)) renderPeople(); if (data.vehicles.some(hasTime)) renderVehicles(); }
+  function rangeChanged() { duration(); data.personnel.forEach(stationTime); if (data.personnel.some(function (p) { return hasTime(p) || atStation(p); })) renderPeople(); if (data.vehicles.some(hasTime)) renderVehicles(); }
 
   var dl = $('subjects');
   (cfg.subjects || []).forEach(function (s) { var o = document.createElement('option'); o.value = s; dl.appendChild(o); });
@@ -416,7 +416,7 @@
     var limit = showAll ? items.length : 20;
     var html = items.slice(0, limit).map(function (p) {
       var sp = selected[p.id];
-      var chip = '<button type="button" class="chip' + (sp ? ' on' : '') + '" data-person="' + esc(p.id) + '" aria-pressed="' + (sp ? 'true' : 'false') + '"><span class="av">' + (sp ? ic('check') : esc(initials(p.name))) + '</span><span class="nm">' + personLabel(p) + '</span>' + (sp && hasTime(sp) ? '<span class="pb' + (timeIssue(sp) ? ' bad' : '') + '" aria-label="abweichende Zeit">' + ic('clock') + '</span>' : '') + '</button>';
+      var chip = '<button type="button" class="chip' + (sp ? ' on' : '') + '" data-person="' + esc(p.id) + '" aria-pressed="' + (sp ? 'true' : 'false') + '"><span class="av">' + (sp ? ic('check') : esc(initials(p.name))) + '</span><span class="nm">' + personLabel(p) + '</span>' + (sp && hasTime(sp) ? '<span class="pb' + (timeIssue(sp) ? ' bad' : '') + '" aria-label="' + (atStation(sp) ? 'am Gerätehaus' : 'abweichende Zeit') + '">' + ic(atStation(sp) ? 'home' : 'clock') + '</span>' : '') + '</button>';
       return chip;
     }).join('');
     if (items.length > limit) html += '<button type="button" class="btn sm" data-people-all>Alle anzeigen (' + (items.length - limit) + ' weitere)</button>';
@@ -424,15 +424,17 @@
     $('people-chips').innerHTML = html;
 
     $('people-count').textContent = data.personnel.length;
+    var stay = data.personnel.filter(atStation).length;
+    $('people-station').textContent = stay ? ' · davon ' + stay + ' am Gerätehaus' : '';
     $('people-sel').textContent = data.personnel.length;
     $('people-sel').classList.toggle('on', data.personnel.length > 0);
     var pt = !!cfg.modules.person_times;
     if ($('people-swap')) $('people-swap').hidden = !(pt && data.personnel.length >= 2);
     var anyTime = pt && data.personnel.some(hasTime);
     $('people-list').innerHTML = byName(data.personnel).map(function (p) {
-      var f = cfg.fields.person.map(function (d) { return fieldControl(d, p.fields[d.id], 'person', p.id); }).join('');
+      var f = atStation(p) ? '' : cfg.fields.person.map(function (d) { return fieldControl(d, p.fields[d.id], 'person', p.id); }).join('');
       return '<div class="card pc"' + (timeIssue(p) ? ' data-req="ptime"' : '') + '><div class="hd"><div class="av2">' + esc(initials(p.name)) + '</div><b>' + personLabel(p) + (p.guest ? ' <span class="src">Gast</span>' : '') + '</b>' +
-        (timeBtnOn(p, 'p') ? timeBtn(p, 'p', p.name) : '') + '<button type="button" class="x" data-person-remove="' + esc(p.id) + '" aria-label="' + esc(p.name) + ' entfernen">' + ic('x') + '</button></div>' + (timeMark(p, 'p') || (anyTime ? '<div class="ptq">ganze Zeit</div>' : '')) + f + '</div>';
+        (timeBtnOn(p, 'p') ? timeBtn(p, 'p', p.name) : '') + stationBtn(p) + '<button type="button" class="x" data-person-remove="' + esc(p.id) + '" aria-label="' + esc(p.name) + ' entfernen">' + ic('x') + '</button></div>' + (timeMark(p, 'p') || (anyTime ? '<div class="ptq">ganze Zeit</div>' : '')) + f + '</div>';
     }).join('');
     renderLead();
     sums();
@@ -454,6 +456,14 @@
     $('people-list').addEventListener('click', function (ev) {
       var t = ev.target.closest('[data-ptime]');
       if (t) { timeDialog('p', t.getAttribute('data-ptime')); return; }
+      var s = ev.target.closest('[data-station]');
+      if (s) {
+        var sid = s.getAttribute('data-station');
+        toggleStation(sid);
+        // Liste wurde neu aufgebaut: Fokus zurück auf den Knopf (Tastatur, Vorleser)
+        document.querySelector('#people-list [data-station="' + CSS.escape(sid) + '"]').focus({ preventScroll: true });
+        return;
+      }
       var b = ev.target.closest('[data-person-remove]');
       if (!b) return;
       togglePerson(b.getAttribute('data-person-remove'), false);
@@ -482,7 +492,39 @@
   var TL = { p: ['Gekommen', 'Gegangen'], v: ['Ausgerückt', 'Eingerückt'] };
   function hasTime(p) { return !!(p.from || p.to); }
   function timeBtnOn(p, kind) { return !!cfg.modules[kind === 'v' ? 'vehicle_times' : 'person_times'] || hasTime(p); }
-  function timeBtn(p, kind, name) { return '<button type="button" class="ptb' + (hasTime(p) ? ' on' : '') + '" data-' + kind + 'time="' + esc(p.id) + '" aria-label="Abweichende Zeit für ' + esc(name) + '" title="Abweichende Zeit">' + ic('clock') + 'Zeit</button>'; }
+  /* Am Gerätehaus verblieben: at_station = gewertete Minuten ab Beginn, 0 = markiert mit selbst eingetragener Zeit.
+     Gleiche Rechnung wie Reports::stationTime. Personenfelder sind ausgeblendet, der Server speichert sie leer. */
+  function atStation(p) { return p.at_station != null; }
+  function stationTime(p) {
+    if (!p.at_station) return;
+    delete p.from;
+    delete p.to;
+    if (!data.start || (data.end && data.end <= data.start)) return;
+    var d = new Date(data.start);
+    d.setMinutes(d.getMinutes() + p.at_station); // auf die Uhrzeit rechnen: sonst läge das Ende bei der Zeitumstellung im Oktober vor dem Beginn
+    var t = localIso(d);
+    p.to = data.end && t > data.end ? data.end : t;
+  }
+  function toggleStation(id) {
+    data.personnel.forEach(function (p) {
+      if (p.id !== id) return;
+      if (!atStation(p)) {
+        p.at_station = p.to ? 0 : cfg.station_minutes; // eigene Zeit nur mit „Gegangen“ behalten, sonst zählte sie bis zum Ende
+        stationTime(p);
+        if (data.lead === id) data.lead = null; // renderLead() wählt automatisch neu
+      } else {
+        if (p.at_station) { delete p.from; delete p.to; }
+        delete p.at_station;
+      }
+    });
+    renderPeople();
+    changed();
+  }
+  function stationBtn(p) {
+    if (!cfg.modules.at_station && !atStation(p)) return '';
+    return '<button type="button" class="ptb ico' + (atStation(p) ? ' on' : '') + '" data-station="' + esc(p.id) + '" aria-pressed="' + atStation(p) + '" aria-label="Am Gerätehaus verblieben: ' + esc(p.name) + '" title="Am Gerätehaus verblieben">' + ic('home') + '</button>';
+  }
+  function timeBtn(p, kind, name) { return '<button type="button" class="ptb' + (hasTime(p) && !p.at_station ? ' on' : '') + '" data-' + kind + 'time="' + esc(p.id) + '" aria-label="Abweichende Zeit für ' + esc(name) + '" title="Abweichende Zeit">' + ic('clock') + 'Zeit</button>'; }
   function addDay(iso) { var d = new Date(iso); d.setDate(d.getDate() + 1); return localIso(d); }
   function timeRange() { return data.start ? { s: data.start, e: data.end || addDay(data.start) } : null; }
   function rangeDays(s, e) {
@@ -507,11 +549,12 @@
     return (v.slice(0, 10) !== day ? v.slice(8, 10) + '.' + v.slice(5, 7) + '. ' : '') + v.slice(11, 16);
   }
   function timeMark(p, kind) {
-    if (!hasTime(p)) return '';
-    var f = timeShort;
-    var txt = p.from && p.to ? 'ab ' + f(p.from) + ' – bis ' + f(p.to) : (p.from ? 'ab ' + f(p.from) : 'bis ' + f(p.to));
+    var st = atStation(p), f = timeShort;
+    if (!hasTime(p)) return st ? '<div class="ptq">Gerätehaus</div>' : '';
+    var from = p.from || data.start, to = p.to || data.end;
+    var txt = st ? 'Gerätehaus · ' + (from ? f(from) : '') + '–' + (to ? f(to) : '') : p.from && p.to ? 'ab ' + f(p.from) + ' – bis ' + f(p.to) : (p.from ? 'ab ' + f(p.from) : 'bis ' + f(p.to));
     var bad = timeIssue(p, kind);
-    return '<button type="button" class="ptm' + (bad ? ' bad' : '') + '" data-' + kind + 'time="' + esc(p.id) + '">' + ic(bad ? 'alert' : 'clock') + '<span>' + esc(txt) + (bad ? ' · ' + esc(bad) : '') + '</span></button>';
+    return '<button type="button" class="ptm' + (bad ? ' bad' : '') + '" data-' + kind + 'time="' + esc(p.id) + '">' + ic(bad ? 'alert' : st ? 'home' : 'clock') + '<span>' + esc(txt) + (bad ? ' · ' + esc(bad) : '') + '</span></button>';
   }
   window.EUEDOK.personTime = { candidates: timeCandidates, needDaySelect: needDaySelect, days: rangeDays }; // für Tests
 
@@ -575,8 +618,8 @@
     var rg = timeRange();
     if (!rg) return;
     var days = rangeDays(rg.s, rg.e);
-    var here = byName(data.personnel).filter(function (p) { return !p.to; });
-    var gone = byName(data.personnel).filter(function (p) { return !!p.to; });
+    var here = byName(data.personnel).filter(function (p) { return !p.to && !atStation(p); });
+    var gone = byName(data.personnel).filter(function (p) { return !!p.to && !atStation(p); });
     var st = {};
     here.forEach(function (p) { st[p.id] = 'stay'; });
     var touched = false; // „Gehen bis“ selbst bearbeitet → nicht mehr spiegeln
@@ -669,12 +712,15 @@
         var fe = f.v || data.start, te = t.v || data.end;
         if (!err && fe && te && fe >= te) err = '„' + lb[0] + '“ muss vor „' + lb[1] + '“ liegen.';
         if (err) { var box = q('[data-err]'); box.querySelector('span').textContent = err; box.hidden = false; return; }
+        var same = (f.v || '') === (p.from || '') && (t.v || '') === (p.to || '');
         if (f.v) p.from = f.v; else delete p.from;
         if (t.v) p.to = t.v; else delete p.to;
+        if (kind === 'p' && atStation(p) && !same) p.at_station = 0; // eigene Eingabe geht vor Pauschale
       } else {
         delete p.from;
         delete p.to;
       }
+      if (kind === 'p' && atStation(p) && !hasTime(p)) { p.at_station = p.at_station || cfg.station_minutes; stationTime(p); }
       d.close();
       if (kind === 'v') renderVehicles(); else renderPeople();
       changed();
@@ -683,12 +729,13 @@
 
   /* Einheitsführer: automatisch Ersteller bzw. angemeldete Person, sonst erste eingesetzte Person.
      „Ändern“ öffnet eine Auswahl aus den eingesetzten Personen. */
-  function isDeployed(id) { return data.personnel.some(function (p) { return p.id === id; }); }
+  function isDeployed(id) { return data.personnel.some(function (p) { return p.id === id && !atStation(p); }); }
+  function canLead(p) { return !p.guest && !atStation(p); }
   function autoLead() {
     if (data.lead && isDeployed(data.lead) && data.lead.indexOf('g-') !== 0) return false;
     var before = data.lead;
     var pref = [cfg.me_person, data.created_by].filter(Boolean);
-    var pick = null, staff = data.personnel.filter(function (p) { return !p.guest; });
+    var pick = null, staff = data.personnel.filter(canLead);
     pref.forEach(function (id) { if (!pick && isDeployed(id)) pick = id; });
     if (!pick && staff.length) pick = staff[0].id;
     data.lead = pick;
@@ -702,13 +749,13 @@
     data.personnel.forEach(function (x) { if (x.id === data.lead) p = x; });
     $('lead-name').innerHTML = p ? personLabel(p) : 'noch offen – zuerst Personal auswählen';
     line.classList.toggle('empty', !p);
-    $('lead-change').disabled = data.personnel.filter(function (x) { return !x.guest; }).length < 2;
+    $('lead-change').disabled = data.personnel.filter(canLead).length < 2;
     return autoChanged;
   }
   if ($('lead-change')) {
     $('lead-change').addEventListener('click', function () {
       var mine = [cfg.me_person, data.created_by].filter(Boolean);
-      var list = byName(data.personnel).filter(function (p) { return !p.guest; }).map(function (p) {
+      var list = byName(data.personnel).filter(canLead).map(function (p) {
         var note = mine.indexOf(p.id) > -1 ? '<small>' + (cfg.mode === 'qr' ? 'Ersteller' : 'angemeldet') + '</small>' : '';
         return '<button type="button" class="cand' + (p.id === data.lead ? ' on' : '') + '" data-pick="' + esc(p.id) + '"><b>' + personLabel(p) + '</b>' + note + '</button>';
       }).join('');
@@ -740,7 +787,7 @@
     }).join('');
   }
   function sums() {
-    if ($('people-sums')) $('people-sums').innerHTML = sumBox(cfg.fields.person, data.personnel);
+    if ($('people-sums')) $('people-sums').innerHTML = sumBox(cfg.fields.person, data.personnel.filter(function (p) { return !atStation(p); }));
     if ($('veh-sums')) $('veh-sums').innerHTML = data.vehicles.length > 1 ? sumBox(cfg.fields.vehicle, data.vehicles) : '';
   }
 
@@ -948,7 +995,7 @@
     c('subject', !data.subject.trim());
     c('narrative', !data.narrative.trim());
     if (cfg.modules.alert_source) c('alert_source', !data.alert_source || !(data.alert_source.id || (data.alert_source.label || '').trim()));
-    if (cfg.modules.personnel) { c('personnel', !data.personnel.length); c('lead', !data.lead); }
+    if (cfg.modules.personnel) { c('personnel', data.personnel.every(atStation)); c('lead', !data.lead); }
     if (cfg.modules.equipment) c('equipment', !data.equipment.length);
     if (cfg.modules.vehicles) c('vehicles', !data.vehicles.length);
     cfg.fields.report.forEach(function (d) { if (d.required && data.custom_fields[d.id] == null) m.push('cf_' + d.id); });
@@ -1291,7 +1338,7 @@
       var f = el.matches('input,textarea,select') ? el : el.querySelector('input,textarea,select');
       if (f) setTimeout(function () { f.focus({ preventScroll: true }); }, 300);
     }
-    var labels = miss.map(function (k) { return (srv && srv[k]) || cfg.required_labels[k] || (k === 'created_by' ? 'Erstellt durch' : k === 'ptime' || k === 'vtime' ? 'passende abweichende Zeit' : k.replace(/^cf_/, '')); });
+    var labels = miss.map(function (k) { return (srv && srv[k]) || (k === 'personnel' && data.personnel.length ? 'mindestens eine ausgerückte Person' : cfg.required_labels[k]) || (k === 'created_by' ? 'Erstellt durch' : k === 'ptime' || k === 'vtime' ? 'passende abweichende Zeit' : k.replace(/^cf_/, '')); });
     toast('Es fehlt noch: ' + labels.join(', '), 'warn');
   }
 

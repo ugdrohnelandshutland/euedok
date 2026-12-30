@@ -184,6 +184,8 @@ textarea.in{min-height:140px;resize:vertical;line-height:1.5;font-weight:500}
 .chip .pb.bad{background:var(--fault);color:#fff}
 .ptb{min-height:44px;padding:0 12px;border-radius:var(--r-s);border:1px solid var(--accent);background:none;color:var(--accent);display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:15px;cursor:pointer}
 .ptb.on{background:var(--fill);border-color:var(--fill);color:#fff}
+.ptb.ico{width:44px;padding:0;justify-content:center;flex:none}
+@media (max-width:420px){.pc .hd:has(.ico) .av2{display:none}.pc .hd b{overflow-wrap:anywhere}} /* Platz für den Namen neben beiden Knöpfen */
 .pc .ptm,.veh .ptm{display:flex;align-items:center;gap:6px;min-height:44px;margin-top:2px;padding:0;border:0;background:none;color:var(--accent);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}
 .pc .ptm .i,.veh .ptm .i{width:16px;height:16px;flex:none}
 .pc .ptm.bad,.veh .ptm.bad{color:var(--fault)}
@@ -226,6 +228,11 @@ textarea.in{min-height:140px;resize:vertical;line-height:1.5;font-weight:500}
 .sw input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 .toggle-row{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 0;border-bottom:1px solid var(--line)}
 .toggle-row:last-child{border-bottom:0}
+/* Zusatzangabe zum Schalter darüber: nur sichtbar, wenn er an ist */
+.toggle-row:has(+.sub):has(.sw input:checked){border-bottom:0}
+.toggle-row.sub{padding-left:20px}
+.toggle-row:has(.sw input:not(:checked))+.sub{display:none}
+.toggle-row.sub .in{width:76px;flex:none;text-align:center}
 .toggle-row .tx{flex:1;min-width:0}
 .toggle-row .tx b{display:block;font-size:15px}
 .toggle-row .tx span{font-size:13px;color:var(--quiet)}

@@ -35,6 +35,7 @@ Alle Daten bleiben auf dem eigenen Server.
 - Berichtsformular für Handy, Tablet und PC, mit Tag- und Nachtansicht
 - Divera247: Alarme (Einsatz) bzw. Termine (Übung) übernehmen, Personal und Fahrzeuge live
 - Abweichende Zeiten pro Person („gekommen“, „gegangen“), auch über Mitternacht
+- Personal „am Gerätehaus verblieben“ mit einem Tipp markieren, gewertete Minuten einstellbar (optional, nur Einsätze)
 - Abweichende Zeiten pro Fahrzeug („ausgerückt“, „eingerückt“), auf Knopfdruck und bei der Alarm-Übernahme
   aus den Divera-Statuswechseln (Status 3 = ausgerückt, erster Status 2 danach = eingerückt),
   wenn die Fahrzeugliste aus Divera kommt; nicht alarmierte, aber mitgefahrene Fahrzeuge werden bei der

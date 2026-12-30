@@ -179,7 +179,7 @@ Fahrzeuge · Alarmierung · Weitere Einheiten · Mailversand · Divera247 · Zug
 - Berichtsarten (Standard: Einsatz, Übung; erweiterbar z. B. Ausbildung, Wartung) mit
   Darstellung „Einsatz (rot)“ / „Neutral (blau)“ und Divera-Quelle (Alarme / Termine / keine)
 - Nummernformat je Art (Standard: `E-{YYYY}-{NNN}`, `U-{YYYY}-{NNN}`, Zählung pro Jahr)
-- Module an/aus: Personal, Geräte, **Fahrzeuge**, Defekte/Vorfälle, Alarmierung, **Weitere Einheiten** (Standard aus), **Abweichende Zeiten pro Person** (Standard an), **Abweichende Zeiten pro Fahrzeug** (Standard an)
+- Module an/aus: Personal, Geräte, **Fahrzeuge**, Defekte/Vorfälle, Alarmierung, **Weitere Einheiten** (Standard aus), **Abweichende Zeiten pro Person** (Standard an), **Am Gerätehaus verblieben** (Standard aus, gewertete Minuten einstellbar, Startwert 10), **Abweichende Zeiten pro Fahrzeug** (Standard an)
 - Pflichtfelder zum Abschließen (Standard: Art, Beginn, Ende, Ort, Thema,
   mind. eine Person, Einheitsführer)
 - **Zusatzfelder** – drei Arten, gleiche Feldtypen (Zahl, Text, Auswahl, Haken, Datum),
@@ -1157,6 +1157,14 @@ ist der Tag, an dem die Uhrzeit in [Beginn, Ende] liegt (ohne Ende: Beginn + 1 T
 über 24 h oder passt die Uhrzeit auf mehrere Tage, erscheint zusätzlich eine Tagesauswahl. Ist das Modul
 aus, bleiben gespeicherte Zeiten erhalten und stehen weiter im PDF.
 UI: Auswahl-Chips bleiben reine An/Aus-Schalter (nur ein Uhr-Punkt als Overlay bei abweichender Zeit); Zeit-Knopf und Zeitzeile (mit Warnung bei Fehler) stehen an der Person unter „Eingesetzt“; im Dialog setzt „Jetzt“ die echte aktuelle Zeit samt Datum.
+
+**Am Gerätehaus verblieben** (optional, Modul `at_station`, nur bei Einsätzen): Haus-Knopf an der eingesetzten Person.
+`at_station` im Personeneintrag hält die gewerteten Minuten fest; daraus setzt der Server `to` = Beginn + Minuten, höchstens
+Ende. Ändern sich Beginn oder Ende, wird neu gerechnet; eine geänderte Einstellung wirkt nur auf neue Markierungen.
+`at_station: 0` = markiert, Zeit über „Zeit“ selbst eingetragen. Im PDF steht vor der Zeit ein kleines
+Haus, bei jeder anderen abweichenden Zeit (auch bei Fahrzeugen) eine Uhr. Auswertungen und Einsatzbestätigungen nutzen die
+abweichende Zeit ohne eigene Kennzeichnung. Personenfelder werden leer gespeichert und sind nicht Pflicht; die Person kann nicht
+Einheitsführer sein und erfüllt die Pflichtangabe „mindestens eine Person“ nicht.
 
 
 - IDs **und** Bezeichnungen (`label`) werden gespeichert, damit Berichte auch nach

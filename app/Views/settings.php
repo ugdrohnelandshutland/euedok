@@ -154,6 +154,8 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
           <?= $toggle('mod_other_units', $unit['modules']['other_units'], 'Weitere Einheiten', 'Nur bei Einsätzen: beteiligte Einheiten wie Polizei oder THW, Vorauswahl plus freie Eingabe') ?>
           <?= $toggle('mod_alert_source', $unit['modules']['alert_source'], 'Alarmierung', 'Schnellauswahl plus freie Eingabe') ?>
           <?= $toggle('mod_person_times', $unit['modules']['person_times'], 'Abweichende Zeiten pro Person', 'Später gekommen / früher gegangen, per Zeit-Knopf an der eingesetzten Person') ?>
+          <?= $toggle('mod_at_station', $unit['modules']['at_station'], 'Am Gerätehaus verblieben', 'Nur bei Einsätzen: Personal, das nicht ausgerückt ist, mit einem Tipp markieren') ?>
+          <label class="toggle-row sub"><span class="tx"><b>Gewertete Zeit</b><span>Ab Einsatzbeginn, höchstens bis zum Einsatzende</span></span><input class="in" type="text" inputmode="numeric" name="station_minutes" value="<?= (int) $unit['station_minutes'] ?>"><span class="muted small">min</span></label>
           <?= $toggle('mod_vehicle_times', $unit['modules']['vehicle_times'], 'Abweichende Zeiten pro Fahrzeug', 'Später ausgerückt / früher eingerückt, per Zeit-Knopf am eingesetzten Fahrzeug') ?>
           <?= $toggle('mod_attachments', $unit['modules']['attachments'] ?? false, 'Bildanhänge', 'Fotos mit Beschriftung im Bericht, im PDF je ein Bild pro Seite (bis zu 10)') ?>
         </section>

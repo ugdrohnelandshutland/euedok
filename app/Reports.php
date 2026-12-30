@@ -402,11 +402,17 @@ final class Reports
                 }
                 $entry['fields'] = self::cleanFields($personFields, (array) ($p['fields'] ?? []));
                 $entry += self::cleanTimes($p);
+                if (is_int($p['at_station'] ?? null) && (self::hasStation($report) || isset($known[$p['id']]['at_station']))) {
+                    $entry['at_station'] = max(0, min(self::STATION_MAX, $p['at_station']));
+                    $entry['fields'] = self::emptyFields('person'); // nicht ausgerückt: z. B. keine Atemschutzminuten
+                    $entry = self::stationTime($entry, $report['start'], $report['end']);
+                }
+                $seen[$p['id']] = !isset($entry['at_station']); // true = ausgerückt, darf Einheitsführer sein
                 $report['personnel'][] = $entry;
             }
         }
         $lead = is_string($in['lead'] ?? null) ? $in['lead'] : null;
-        $report['lead'] = ($lead !== null && isset($seen[$lead]) && !self::isGuestId($lead)) ? $lead : null;
+        $report['lead'] = ($lead !== null && !empty($seen[$lead]) && !self::isGuestId($lead)) ? $lead : null;
 
         if (Settings::moduleOn('vehicles')) {
             $vehicleFields = Settings::fields('vehicle');
@@ -516,6 +522,32 @@ final class Reports
             $unique[mb_strtolower($u['label'])] ??= $u;
         }
         return array_slice(array_values($unique), 0, 50);
+    }
+
+    /** Obergrenze der gewerteten Minuten „am Gerätehaus verblieben“ */
+    public const STATION_MAX = 240;
+
+    /** „Am Gerätehaus verblieben“ gibt es nur bei Einsätzen und eingeschaltetem Modul. */
+    public static function hasStation(array $report): bool
+    {
+        return Settings::moduleOn('at_station') && ($report['type']['id'] ?? '') === 'incident';
+    }
+
+    /**
+     * Pauschale Zeit einer am Gerätehaus verbliebenen Person: Beginn bis Beginn + at_station Minuten, höchstens bis Ende.
+     * at_station 0 = markiert, Zeit selbst eingetragen (bleibt). Gleiche Rechnung wie stationTime in report.js.
+     */
+    public static function stationTime(array $p, ?string $start, ?string $end): array
+    {
+        if (empty($p['at_station'])) {
+            return $p;
+        }
+        unset($p['from'], $p['to']);
+        if ($start && (!$end || $end > $start)) {
+            $to = date('Y-m-d\TH:i', strtotime($start) + $p['at_station'] * 60);
+            $p['to'] = $end && $to > $end ? $end : $to;
+        }
+        return $p;
     }
 
     /** Abweichende Zeit einer Person oder eines Fahrzeugs: nur exakt `YYYY-MM-DDTHH:MM`; auch Werte gleich Beginn/Ende bleiben erhalten. */
@@ -661,6 +693,7 @@ final class Reports
                 $d = (int) round((strtotime($report['end']) - strtotime($report['start'])) / 60);
                 $report['duration_min'] = $d >= 0 ? $d : null;
             }
+            $report['personnel'] = array_map(static fn ($p) => self::stationTime($p, $report['start'], $report['end']), $report['personnel']);
             $ids = array_column($report['personnel'], 'id');
             foreach ($import['personnel'] as $p) {
                 if (!in_array($p['id'], $ids, true)) {
@@ -721,14 +754,14 @@ final class Reports
             $empty = match ($f) {
                 'type' => empty($r['type']['id']),
                 'alert_source' => Settings::moduleOn('alert_source') && empty($r['alert_source']),
-                'personnel' => Settings::moduleOn('personnel') && empty($r['personnel']),
+                'personnel' => Settings::moduleOn('personnel') && !array_filter($r['personnel'], static fn ($p) => !isset($p['at_station'])),
                 'lead' => Settings::moduleOn('personnel') && empty($r['lead']),
                 'equipment' => Settings::moduleOn('equipment') && empty($r['equipment']),
                 'vehicles' => Settings::moduleOn('vehicles') && empty($r['vehicles']),
                 default => trim((string) ($r[$f] ?? '')) === '',
             };
             if ($empty && isset($labels[$f])) {
-                $missing[$f] = $labels[$f];
+                $missing[$f] = $f === 'personnel' && $r['personnel'] ? 'mindestens eine ausgerückte Person' : $labels[$f];
             }
         }
         if (!empty($r['start']) && !empty($r['end']) && strtotime($r['end']) < strtotime($r['start'])) {
@@ -742,7 +775,7 @@ final class Reports
         foreach (Settings::fields('person') as $f) {
             if (!empty($f['required'])) {
                 foreach ($r['personnel'] as $p) {
-                    if (($p['fields'][$f['id']] ?? null) === null) {
+                    if (!isset($p['at_station']) && ($p['fields'][$f['id']] ?? null) === null) {
                         $missing['pf_' . $f['id']] = $f['label'] . ' bei ' . $p['name'];
                         break;
                     }
