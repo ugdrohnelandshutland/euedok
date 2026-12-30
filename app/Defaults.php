@@ -51,8 +51,11 @@ final class Defaults
     public static function subjectGroups(): array
     {
         return [
-            // vor „Brand“, sonst zählt die Brandmeldeanlage dort
+            // Spezielle vor „Brand“ und „THL“, sonst zählen z. B. Brandmeldeanlage und Brandsicherheitswache dort
             ['id' => 'bma', 'label' => 'BMA', 'keywords' => 'Brandmeldeanlage', 'active' => true],
+            ['id' => 'sicherheitswache', 'label' => 'Sicherheitswache', 'keywords' => 'SICHERHEITSWACHE', 'active' => true],
+            ['id' => 'verkehrssicherung', 'label' => 'Verkehrssicherung', 'keywords' => 'VERKEHRSSICHERUNG', 'active' => true],
+            ['id' => 'abc', 'label' => 'ABC', 'keywords' => 'ABC', 'active' => true],
             ['id' => 'brand', 'label' => 'Brand', 'keywords' => 'Brand', 'active' => true],
             ['id' => 'thl', 'label' => 'THL', 'keywords' => 'THL', 'active' => true],
             ['id' => 'uebung', 'label' => 'Übung', 'keywords' => 'Übung', 'active' => true],

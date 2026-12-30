@@ -303,7 +303,8 @@ filtern. Die Summenzeile zeigt die Gesamtminuten. Details pro Person stehen in A
 **Schlagwort-Gruppen** (Entscheidung vom 23.12.2026, ersetzt die Tabelle nach Alarmquelle)
 - Themen sind Freitext und fast nie gleich. Deshalb legt man unter „Einstellungen →
   Auswertungen“ Gruppen mit Suchwörtern an. Startwerte: BMA (Suchwort
-  „Brandmeldeanlage“), Brand, THL, Übung
+  „Brandmeldeanlage“), Sicherheitswache, Verkehrssicherung, ABC, Brand, THL, Übung. Die speziellen
+  Gruppen stehen oben, damit z. B. eine Brandsicherheitswache nicht unter „Brand“ zählt
 - Ein Bericht gehört zur ersten Gruppe von oben, deren Suchwort im Thema vorkommt
   (Groß- und Kleinschreibung egal, auch als Wortteil). Ohne Treffer: „Sonstiges“
 - Zugeordnet wird erst beim Auswerten. Änderungen gelten damit auch für alte Berichte,

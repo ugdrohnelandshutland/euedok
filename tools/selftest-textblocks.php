@@ -15,6 +15,6 @@ $seeded = $merge->invoke(null, $d, ['personnel' => []]);
 $own = [['id' => 'x', 'label' => 'Eigene', 'keywords' => '', 'active' => true]];
 $kept = $merge->invoke(null, $d, ['text_blocks' => [], 'subject_groups' => $own]);
 $ok = count($seeded['text_blocks']) === count(Defaults::textBlocks()) && $kept['text_blocks'] === []
-    && array_column($seeded['subject_groups'], 'label') === ['BMA', 'Brand', 'THL', 'Übung'] && $kept['subject_groups'] === $own;
+    && array_column($seeded['subject_groups'], 'label') === ['BMA', 'Sicherheitswache', 'Verkehrssicherung', 'ABC', 'Brand', 'THL', 'Übung'] && $kept['subject_groups'] === $own;
 echo $ok ? "OK\n" : "FEHLER\n";
 exit($ok ? 0 : 1);

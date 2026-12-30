@@ -145,6 +145,7 @@ $over = Analysis::run('overview', Analysis::context($subjects, ['groups' => $gro
 $cases += [
     'Schlagwort: erster Treffer von oben zählt' => $grp('Brandmeldealarm') === 'BMA' && $grp('Brand 4 im Gebäude') === 'Brand',
     'Schlagwort: Startwerte trennen BMA von Brand' => Analysis::subjectGroup('Brandmeldeanlage Gewerbebetrieb', \Euedok\Defaults::subjectGroups()) === 'BMA' && Analysis::subjectGroup('Kellerbrand', \Euedok\Defaults::subjectGroups()) === 'Brand',
+    'Schlagwort: Startwerte – spezielle Gruppen vor Brand und THL' => array_map(static fn ($s) => Analysis::subjectGroup($s, \Euedok\Defaults::subjectGroups()), ['Brandsicherheitswache Theater', 'THL Verkehrssicherung', 'ABC 2 Gefahrstoff', 'THL 1']) === ['Sicherheitswache', 'Verkehrssicherung', 'ABC', 'THL'],
     'Schlagwort: Groß-/Kleinschreibung und Wortteile' => $grp('Funkübung mit Leitung') === 'Übung',
     'Schlagwort: ohne Suchwort gilt der Gruppenname' => $grp('THL 1 klein') === 'THL',
     'Schlagwort: ohne Treffer und leer = Sonstiges' => $grp('Weihnachtsfeier') === 'Sonstiges' && $grp('') === 'Sonstiges',
