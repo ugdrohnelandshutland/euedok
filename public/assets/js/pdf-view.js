@@ -118,9 +118,19 @@
       if (!dead) fail('Das PDF konnte nicht geladen werden.');
     });
 
+    // Kleinste Stufe: die höchste Seite passt ganz ins Fenster; nie größer als 50 % der Fensterbreite
+    function minZoom() {
+      var cs = getComputedStyle(box);
+      var h = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      return pages.reduce(function (m, el) {
+        var base = el._pg.getViewport({ scale: 1 });
+        return Math.min(m, Math.max(0.1, h / (base.height / base.width * fitWidth())));
+      }, 0.5);
+    }
+
     function zoomBy(f) {
       var old = zoom;
-      zoom = Math.min(4, Math.max(0.5, zoom * f));
+      zoom = Math.min(4, Math.max(minZoom(), zoom * f));
       if (doc) layout();
       return zoom / old;
     }
@@ -128,7 +138,7 @@
     return {
       zoomBy: zoomBy,
       zoom: function () { return zoom; },
-      min: 0.5,
+      get min() { return minZoom(); },
       max: 4,
       destroy: function () {
         dead = true;
