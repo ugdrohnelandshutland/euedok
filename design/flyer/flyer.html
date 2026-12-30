@@ -33,6 +33,7 @@
 <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
 <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h3v3M20 20v1"/></symbol>
 <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M8 17v-5M13 17V8M18 17v-7"/></symbol>
 <symbol id="logo" viewBox="0 0 256 256"><rect width="256" height="256" rx="56" fill="#102337"/><path d="M128 34L201 60V121C201 167 170 197 128 222C86 197 55 167 55 121V60Z" fill="none" stroke="#58d5cc" stroke-width="13" stroke-linejoin="round"/><rect x="96" y="70" width="64" height="96" rx="10" fill="#e3edf7"/><path d="M110 90h36M110 104h36" fill="none" stroke="#a4bacb" stroke-width="6" stroke-linecap="round"/><path d="m112 134 10 10 22-24" fill="none" stroke="#1d6f68" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </defs>
 </svg>
@@ -67,9 +68,10 @@
   </div>
 
   <ul class="cv-facts">
-    <li><span class="ic"><svg class="i"><use href="#i-phone"/></svg></span><div><b>Tippen statt schreiben</b>Personal, Geräte und Fahrzeuge als Kacheln</div></li>
+    <li><span class="ic"><svg class="i"><use href="#i-phone"/></svg></span><div><b>Tippen statt schreiben</b>Personal, Geräte und Fahrzeuge zum Antippen</div></li>
     <li><span class="ic"><svg class="i"><use href="#i-qr"/></svg></span><div><b>QR-Code im Fahrzeug</b>Bericht starten, ohne Anmeldung</div></li>
     <li><span class="ic"><svg class="i"><use href="#i-mail"/></svg></span><div><b>PDF und Mail automatisch</b>beim Abschließen, ohne Nacharbeit</div></li>
+    <li><span class="ic"><svg class="i"><use href="#i-chart"/></svg></span><div><b>Auswertungen und Formulare</b>Jahresübersicht auf Knopfdruck, eigene PDF-Formulare vorausgefüllt</div></li>
     <li><span class="ic"><svg class="i"><use href="#i-server"/></svg></span><div><b>Eigener Webspace</b>keine Datenbank, die Daten bleiben bei euch</div></li>
   </ul>
 
@@ -95,14 +97,14 @@
       <p>„Neuer Einsatz“ antippen – oder den <b>QR-Code im Fahrzeug</b> scannen. Das geht ohne Anmeldung und erlaubt nur das Erstellen neuer Berichte.</p>
     </div>
     <div class="step">
-      <div class="phone sm"><div class="scr"><img src="shots/form-people.jpg" alt="Personal als Kacheln"></div></div>
+      <div class="phone sm"><div class="scr"><img src="shots/form-people.jpg" alt="Personal zum Antippen"></div></div>
       <div class="st-t"><span class="n">2</span><b>Antippen statt tippen</b></div>
-      <p>Personal, Geräte und Fahrzeuge als Kacheln, häufig Eingesetzte zuerst. Auf Wunsch kommen Alarm, Personal und Fahrzeuge aus <b>Divera247</b>.</p>
+      <p>Personal, Geräte und Fahrzeuge mit einem Tipp gewählt, alphabetisch sortiert und mit Suche. Auf Wunsch kommen Alarm, Personal und Fahrzeuge aus <b>Divera247</b>.</p>
     </div>
     <div class="step">
       <div class="phone sm"><div class="scr"><img src="shots/form-time.jpg" alt="Abweichende Zeit je Person"></div></div>
-      <div class="st-t"><span class="n">3</span><b>Zeiten je Person</b></div>
-      <p>Wer später kam oder früher ging, bekommt eine <b>abweichende Zeit</b>. Alles wird laufend gespeichert, auch im Funkloch auf dem Gerät.</p>
+      <div class="st-t"><span class="n">3</span><b>Abweichende Zeiten</b></div>
+      <p>Wer später kam oder früher ging, bekommt eine <b>abweichende Zeit</b> – Fahrzeuge ebenso, auf Wunsch aus dem Divera-Status. Alles wird laufend gespeichert, auch im Funkloch.</p>
     </div>
   </div>
 
@@ -116,7 +118,7 @@
         <li><svg class="i"><use href="#i-check"/></svg>Personal mit Einheitsführer, Atemschutz-Minuten mit Summe</li>
         <li><svg class="i"><use href="#i-check"/></svg>Vermerk „Abgeschlossen durch … am …“ statt Unterschrift</li>
         <li><svg class="i"><use href="#i-check"/></svg>Optional Fotos als Anlage</li>
-        <li><svg class="i"><use href="#i-check"/></svg>Zusätzlich als Datensatz (JSON) für spätere Auswertungen</li>
+        <li><svg class="i"><use href="#i-check"/></svg>Zusätzlich als Datensatz (JSON), Grundlage der Auswertungen</li>
       </ul>
     </div>
   </div>
@@ -152,10 +154,56 @@
   <div class="pf"><span>EÜDOK · Einsatz- &amp; Übungsdokumentation</span><span>Bildschirme mit Beispieldaten</span></div>
 </section>
 
-<!-- ================= 4 · BETRIEB ================= -->
+<!-- ================= 4 · AUSWERTUNG ================= -->
 <section class="page">
-  <div class="ph"><span class="l"><span class="wm">EÜ<em>DOK</em></span>Betrieb und Datenschutz</span><span>4</span></div>
-  <div class="kick">03 · Betrieb &amp; Sicherheit</div>
+  <div class="ph"><span class="l"><span class="wm">EÜ<em>DOK</em></span>Mehr aus jedem Bericht</span><span>4</span></div>
+  <div class="kick">03 · Auswertungen &amp; Zusatzprotokolle</div>
+  <h1>Einmal erfasst. Mehrfach genutzt.</h1>
+  <p class="lead">Aus den abgeschlossenen Berichten entstehen Jahreszahlen, Nachweise und ausgefüllte Formulare. Ohne Strichliste, ohne doppeltes Eintragen.</p>
+
+  <div class="duo">
+    <div class="browser">
+      <div class="bar"><i></i><i></i><i></i><span class="url"><svg class="i"><use href="#i-lock"/></svg>euedok.example.org/analysis</span></div>
+      <img src="shots/analysis-desk.jpg" alt="Jahresübersicht mit Kennzahlen und Monatsdiagramm">
+    </div>
+    <div class="duo-t">
+      <h2><svg class="i"><use href="#i-chart"/></svg>Auswertungen</h2>
+      <p>Das ganze Jahr auf einen Blick, für Jahresbericht, Kommandantur und Gemeinde.</p>
+      <ul class="ticks">
+        <li><svg class="i"><use href="#i-check"/></svg><span><b>Jahresübersicht</b> nach Schlagwort und Monat</span></li>
+        <li><svg class="i"><use href="#i-check"/></svg><span><b>Personal</b> mit Stunden, Beteiligung und Atemschutz-Minuten</span></li>
+        <li><svg class="i"><use href="#i-check"/></svg><span><b>Fahrzeuge und Geräte</b> mit Einsätzen und Kilometern</span></li>
+        <li><svg class="i"><use href="#i-check"/></svg><span><b>Einzelnachweis</b> je Person</span></li>
+        <li><svg class="i"><use href="#i-check"/></svg><span>Ausgabe als <b>PDF und Excel</b></span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="duo rev">
+    <div class="duo-t">
+      <h2><svg class="i"><use href="#i-file"/></svg>Zusatzprotokolle</h2>
+      <p>Eigene PDF-Formulare hinterlegen, zum Beispiel das <b>Defi-Protokoll</b> oder ein Übergabeprotokoll. EÜDOK füllt sie aus dem Bericht vor.</p>
+      <ul class="ticks">
+        <li><svg class="i"><use href="#i-check"/></svg><span><b>Automatisch</b> übernommen: Datum, Zeiten, Ort, Stichwort und mehr</span></li>
+        <li><svg class="i"><use href="#i-check"/></svg><span><b>Nur der Rest</b> wird ergänzt, Pflichtangaben sind markiert</span></li>
+        <li><svg class="i"><use href="#i-check"/></svg><span><b>Vorschau</b> direkt im Originalformular</span></li>
+        <li><svg class="i"><use href="#i-check"/></svg><span>Als <b>PDF</b> ablegen oder per <b>Mail</b> senden</span></li>
+      </ul>
+    </div>
+    <div class="browser">
+      <div class="bar"><i></i><i></i><i></i><span class="url"><svg class="i"><use href="#i-lock"/></svg>…/E-2026-023/supplements</span></div>
+      <img src="shots/supplement-desk.jpg" alt="Beispielformular Übergabeprotokoll, aus dem Bericht vorausgefüllt">
+    </div>
+  </div>
+
+  <p class="duo-n"><svg class="i"><use href="#i-lock"/></svg><span><b>Nur für Berechtigte:</b> Auswertungen und Zusatzprotokolle werden je Zugang einzeln freigeschaltet.</span></p>
+  <div class="pf"><span>EÜDOK · Einsatz- &amp; Übungsdokumentation</span><span>Bildschirme und Formular mit Beispieldaten</span></div>
+</section>
+
+<!-- ================= 5 · BETRIEB ================= -->
+<section class="page">
+  <div class="ph"><span class="l"><span class="wm">EÜ<em>DOK</em></span>Betrieb und Datenschutz</span><span>5</span></div>
+  <div class="kick">04 · Betrieb &amp; Sicherheit</div>
   <h1>Einfach zu betreiben. Sicher abgelegt.</h1>
   <p class="lead">Jede Einheit betreibt ihre eigene Installation – auf normalem Webhosting, ohne Datenbank, eingerichtet und gepflegt im Browser.</p>
 

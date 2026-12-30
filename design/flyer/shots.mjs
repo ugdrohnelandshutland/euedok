@@ -82,20 +82,20 @@ try {
     },
     async form() {
       await prep(p, 'light'); await p.setViewport(PHONE);
-      await p.goto(BASE + '/reports/E-2026-015', { waitUntil: 'networkidle0' });
+      await p.goto(BASE + '/reports/E-2026-021', { waitUntil: 'networkidle0' });
       await p.click('#tabs [data-pane=people]');
       await snap(p, 'form-people');
     },
     async formdark() {
       await prep(p, 'dark'); await p.setViewport(PHONE);
-      await p.goto(BASE + '/reports/E-2026-015', { waitUntil: 'networkidle0' });
+      await p.goto(BASE + '/reports/E-2026-021', { waitUntil: 'networkidle0' });
       await p.click('#tabs [data-pane=people]');
       await p.evaluate(() => window.scrollBy(0, 470));
       await snap(p, 'form-people-dark');
     },
     async timedlg() {
       await prep(p, 'light'); await p.setViewport(PHONE);
-      await p.goto(BASE + '/reports/E-2026-015', { waitUntil: 'networkidle0' });
+      await p.goto(BASE + '/reports/E-2026-021', { waitUntil: 'networkidle0' });
       await p.click('#tabs [data-pane=people]');
       await p.evaluate(() => document.querySelector('.ptb').click());
       await p.waitForSelector('dialog[open], .dlg, .dialog', { timeout: 3000 }).catch(() => {});
@@ -120,6 +120,32 @@ try {
       await prep(p, 'light'); await p.setViewport(DESK);
       await p.goto(BASE + '/settings/fields', { waitUntil: 'networkidle0' });
       await snap(p, 'settings-desk');
+    },
+    async analysis() {
+      await prep(p, 'light'); await p.setViewport({ ...DESK, width: 1100, height: 900 });
+      await p.goto(BASE + '/analysis/overview?year=2026', { waitUntil: 'networkidle0' });
+      await snap(p, 'analysis-desk');
+    },
+    async supplement() {
+      // Neutrales Beispielformular; das Defi-Protokoll ist intern und darf nicht auf den Flyer. Speichert nichts.
+      await prep(p, 'light'); await p.setViewport({ ...DESK, width: 1180, height: 900 });
+      await p.goto(BASE + '/reports/E-2026-023', { waitUntil: 'networkidle0' });
+      const url = await p.evaluate(() => [...document.querySelectorAll('.zp-tpl')].find((a) => a.textContent.trim() === 'Übergabeprotokoll Einsatzstelle')?.href);
+      if (!url) throw new Error('Beispielvorlage „Übergabeprotokoll Einsatzstelle“ fehlt');
+      await p.goto(url, { waitUntil: 'networkidle0' });
+      await p.evaluate(() => {
+        const field = (label) => [...document.querySelectorAll('.zp-f')].find((f) => f.querySelector('.zp-l').textContent.trim().startsWith(label));
+        for (const [label, option] of [['Fahrbahn', 'Ja'], ['Einsatzstelle', 'Ja'], ['Übergeben', 'Polizei']]) {
+          [...field(label).querySelectorAll('input')].find((i) => i.value === option).click();
+        }
+        for (const [label, value] of [['Name der', 'Kern, Polizei Musterstadt'], ['Uhrzeit der', '00:15'], ['Hinweise', 'Pkw durch Abschleppdienst abgeholt.']]) {
+          const i = field(label).querySelector('input,textarea');
+          i.value = value; i.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        document.activeElement?.blur();
+      });
+      await new Promise((r) => setTimeout(r, 1200));
+      await snap(p, 'supplement-desk');
     },
     async pdf() {
       // Bericht-PDF über die Download-Route der App, dann Seite 1 mit dem Windows-PDF-Renderer als Bild

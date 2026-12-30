@@ -32,11 +32,14 @@ h2 svg.i{color:var(--accent);width:18px;height:18px}
 .lead{font-size:14px;color:var(--quiet);max-width:680px;line-height:1.5}
 
 /* Geräterahmen */
-.phone{background:#05090f;border-radius:34px;padding:7px;position:relative;box-shadow:inset 0 0 0 1.5px #33445a,0 24px 40px -20px rgba(11,26,40,.55)}
-.phone .scr{border-radius:28px;overflow:hidden;background:var(--ground);aspect-ratio:390/844}
+.phone{background:#05090f;border-radius:34px;padding:22px 8px;position:relative;box-shadow:inset 0 0 0 1.5px #33445a,0 24px 40px -20px rgba(11,26,40,.55)}
+.phone .scr{border-radius:5px;overflow:hidden;background:var(--ground);aspect-ratio:390/844}
 .phone .scr img{width:100%;height:100%;object-fit:cover;object-position:top}
-.phone.sm{border-radius:30px;padding:6px}
-.phone.sm .scr{border-radius:25px}
+.phone.sm{border-radius:30px;padding:19px 6px}
+.phone.sm .scr{border-radius:4px}
+/* Bildschirm fast eckig, Rahmen oben/unten breiter: Ecken des Screenshots (Zurück, Tag/Nacht) bleiben sichtbar */
+.phone::before{content:"";position:absolute;top:9px;left:50%;width:34px;height:4px;margin-left:-17px;border-radius:2px;background:#1c2633}
+.phone.sm::before{top:8px;width:28px;margin-left:-14px}
 .browser{background:#fff;border-radius:10px;overflow:hidden;border:1px solid var(--line);box-shadow:0 26px 46px -24px rgba(11,26,40,.5)}
 .browser .bar{height:28px;background:#eef3f7;border-bottom:1px solid var(--doc-line);display:flex;align-items:center;gap:6px;padding:0 11px}
 .browser .bar i{width:9px;height:9px;border-radius:50%;background:#c9d5df}
@@ -92,6 +95,15 @@ h2 svg.i{color:var(--accent);width:18px;height:18px}
 .card .ic{width:32px;height:32px;border-radius:8px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;margin-bottom:9px}
 .card b{display:block;font-size:13.5px;letter-spacing:-.01em;margin-bottom:3px}
 .card p{font-size:11.5px;color:var(--quiet);line-height:1.45}
+
+/* ---------- Auswertungen & Zusatzprotokolle ---------- */
+.duo{display:grid;grid-template-columns:440px minmax(0,1fr);gap:24px;align-items:center;margin-top:18px}
+.duo.rev{grid-template-columns:minmax(0,1fr) 440px;margin-top:26px}
+.duo-t p{color:var(--quiet);font-size:12px;line-height:1.5}
+.duo-t p b{color:var(--text)}
+.duo-t .ticks li{line-height:1.4}
+.duo-n{display:flex;align-items:center;gap:9px;margin-top:24px;padding:10px 14px;border-radius:10px;background:var(--accent-soft);font-size:12px}
+.duo-n svg.i{color:var(--accent)}
 
 /* ---------- Betrieb ---------- */
 .b3{margin-top:24px;width:100%}
