@@ -117,7 +117,7 @@ svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke
 h1{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
 h2{font-size:18px;font-weight:600;letter-spacing:-.01em}
 .kick{font-size:13px;font-weight:600;color:var(--accent)}
-.sec-t{font-size:13px;letter-spacing:0;color:var(--quiet);font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 2px}
+.sec-t{font-size:13px;letter-spacing:0;color:var(--quiet);font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 2px;line-height:1.35}
 .sec-t a{color:var(--accent);font-weight:600;text-decoration:none}
 .card{background:var(--strip);border:1px solid var(--line);border-radius:var(--r-m);padding:16px}
 .card h3{font-size:13px;letter-spacing:0;color:var(--quiet);font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:7px}
@@ -186,11 +186,12 @@ textarea.in{min-height:140px;resize:vertical;line-height:1.5;font-weight:500}
 .ptb.on{background:var(--fill);border-color:var(--fill);color:#fff}
 .ptb.ico{width:44px;padding:0;justify-content:center;flex:none}
 @media (max-width:420px){.pc .hd:has(.ico) .av2{display:none}.pc .hd b{overflow-wrap:anywhere}} /* Platz für den Namen neben beiden Knöpfen */
-.pc .ptm,.veh .ptm{display:flex;align-items:center;gap:6px;min-height:44px;margin-top:2px;padding:0;border:0;background:none;color:var(--accent);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+@media (max-width:374px){.pc .hd:has(.ico) .ptb:not(.ico){width:44px;padding:0;gap:0;justify-content:center;flex:none;font-size:0}} /* nur Uhr-Symbol, sonst bricht die Uhrzeit um */
+.pc .ptm,.veh .ptm{display:flex;align-items:center;gap:6px;margin-top:2px;padding:0;border:0;background:none;color:var(--accent);font:inherit;font-size:14px;font-weight:600;text-align:left}
 .pc .ptm .i,.veh .ptm .i{width:16px;height:16px;flex:none}
 .pc .ptm.bad,.veh .ptm.bad{color:var(--fault)}
-.veh .ptm{min-height:0} /* gleich hoch wie „ganze Zeit“; Tippziel bleibt der Zeit-Knopf rechts */
-.pc .ptq,.veh .ptq{margin-top:2px;font-size:14px;font-weight:500;color:var(--muted)}
+.veh .ptm{cursor:pointer} /* gleich hoch wie „ganze Zeit“; Tippziel bleibt der Zeit-Knopf rechts */
+.veh .ptq{margin-top:2px;font-size:14px;font-weight:500;color:var(--muted)}
 .sec-btn{min-height:44px;padding:0 4px;border:0;background:none;color:var(--accent);display:inline-flex;align-items:center;gap:6px;font:inherit;font-weight:600;cursor:pointer}
 /* Personalwechsel-Dialog */
 .swap-cnt{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--quiet)}
@@ -398,7 +399,15 @@ body.report{background:var(--ground)}
 .pc{display:flex;flex-direction:column;gap:10px;padding:12px}
 .pc .hd{display:flex;align-items:center;gap:10px}
 .av2{width:36px;height:36px;border-radius:50%;background:var(--raised);color:var(--text);font-size:13px;font-weight:600;display:grid;place-items:center;flex:none}
-.pc .hd b{flex:1;font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pc .who{flex:1;min-width:0;display:grid;line-height:1.25}
+.pc .hd b{font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pc .who small{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.pc .who small.on{color:var(--accent);font-weight:600}
+.pc .who small.bad{color:var(--fault);font-weight:600}
+.pc .who .i{width:14px;height:14px;flex:none}
+.pf{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;border:0;min-width:0}
+.pf:disabled{opacity:.45}
+.pf:disabled *{cursor:not-allowed}
 .pc .x{width:40px;height:40px;border:0;background:none;color:var(--quiet);display:grid;place-items:center;cursor:pointer;border-radius:var(--r-s)}
 .stp{display:flex;align-items:center;gap:6px}
 .stp .lb{flex:1;min-width:0;font-size:14px;font-weight:600;color:var(--quiet);display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

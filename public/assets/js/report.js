@@ -430,11 +430,13 @@
     $('people-sel').classList.toggle('on', data.personnel.length > 0);
     var pt = !!cfg.modules.person_times;
     if ($('people-swap')) $('people-swap').hidden = !(pt && data.personnel.length >= 2);
-    var anyTime = pt && data.personnel.some(hasTime);
+    // Karten bleiben beim Antippen gleich hoch: Zeitzeile steht immer da, Felder werden nur gesperrt statt entfernt
+    var line = pt || !!cfg.modules.at_station || data.personnel.some(hasTime);
     $('people-list').innerHTML = byName(data.personnel).map(function (p) {
-      var f = atStation(p) ? '' : cfg.fields.person.map(function (d) { return fieldControl(d, p.fields[d.id], 'person', p.id); }).join('');
-      return '<div class="card pc"' + (timeIssue(p) ? ' data-req="ptime"' : '') + '><div class="hd"><div class="av2">' + esc(initials(p.name)) + '</div><b>' + personLabel(p) + (p.guest ? ' <span class="src">Gast</span>' : '') + '</b>' +
-        (timeBtnOn(p, 'p') ? timeBtn(p, 'p', p.name) : '') + stationBtn(p) + '<button type="button" class="x" data-person-remove="' + esc(p.id) + '" aria-label="' + esc(p.name) + ' entfernen">' + ic('x') + '</button></div>' + (timeMark(p, 'p') || (anyTime ? '<div class="ptq">ganze Zeit</div>' : '')) + f + '</div>';
+      var bad = timeIssue(p), f = cfg.fields.person.map(function (d) { return fieldControl(d, p.fields[d.id], 'person', p.id); }).join('');
+      return '<div class="card pc"' + (bad ? ' data-req="ptime"' : '') + '><div class="hd"><div class="av2">' + esc(initials(p.name)) + '</div><div class="who"><b>' + personLabel(p) + (p.guest ? ' <span class="src">Gast</span>' : '') + '</b>' + (line ? personTime(p, bad) : '') + '</div>' +
+        (timeBtnOn(p, 'p') ? timeBtn(p, 'p', p.name) : '') + stationBtn(p) + '<button type="button" class="x" data-person-remove="' + esc(p.id) + '" aria-label="' + esc(p.name) + ' entfernen">' + ic('x') + '</button></div>' + (bad ? '<div class="ptm bad">' + ic('alert') + '<span>' + esc(bad) + '</span></div>' : '') +
+        (f ? '<fieldset class="pf"' + (atStation(p) ? ' disabled' : '') + '>' + f + '</fieldset>' : '') + '</div>';
     }).join('');
     renderLead();
     sums();
@@ -491,9 +493,10 @@
   var WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
   var TL = { p: ['Gekommen', 'Gegangen'], v: ['Ausgerückt', 'Eingerückt'] };
   function hasTime(p) { return !!(p.from || p.to); }
-  function timeBtnOn(p, kind) { return !!cfg.modules[kind === 'v' ? 'vehicle_times' : 'person_times'] || hasTime(p); }
+  // Bei Pauschale zählt die Zeit vor dem Markieren: so erscheint oder verschwindet der Zeit-Knopf beim Antippen nicht
+  function timeBtnOn(p, kind) { return !!cfg.modules[kind === 'v' ? 'vehicle_times' : 'person_times'] || hasTime(p.at_station ? timesBefore[p.id] || {} : p); }
   /* Am Gerätehaus verblieben: at_station = gewertete Minuten ab Beginn, 0 = markiert mit selbst eingetragener Zeit.
-     Gleiche Rechnung wie Reports::stationTime. Personenfelder sind ausgeblendet, der Server speichert sie leer. */
+     Gleiche Rechnung wie Reports::stationTime. Personenfelder sind gesperrt, der Server speichert sie leer. */
   function atStation(p) { return p.at_station != null; }
   function stationTime(p) {
     if (!p.at_station) return;
@@ -505,15 +508,18 @@
     var t = localIso(d);
     p.to = data.end && t > data.end ? data.end : t;
   }
+  var timesBefore = {}; // Person → abweichende Zeit vor dem Markieren, kommt beim Zurücknehmen wieder (nur bis zum Neuladen)
   function toggleStation(id) {
     data.personnel.forEach(function (p) {
       if (p.id !== id) return;
       if (!atStation(p)) {
-        p.at_station = p.to ? 0 : cfg.station_minutes; // eigene Zeit nur mit „Gegangen“ behalten, sonst zählte sie bis zum Ende
+        timesBefore[id] = withTimes({}, p);
+        p.at_station = cfg.station_minutes;
         stationTime(p);
         if (data.lead === id) data.lead = null; // renderLead() wählt automatisch neu
       } else {
-        if (p.at_station) { delete p.from; delete p.to; }
+        if (p.at_station || timesBefore[id]) { delete p.from; delete p.to; withTimes(p, timesBefore[id] || {}); }
+        delete timesBefore[id];
         delete p.at_station;
       }
     });
@@ -548,13 +554,18 @@
     var day = (data.start || '').slice(0, 10);
     return (v.slice(0, 10) !== day ? v.slice(8, 10) + '.' + v.slice(5, 7) + '. ' : '') + v.slice(11, 16);
   }
-  function timeMark(p, kind) {
-    var st = atStation(p), f = timeShort;
-    if (!hasTime(p)) return st ? '<div class="ptq">Gerätehaus</div>' : '';
-    var from = p.from || data.start, to = p.to || data.end;
-    var txt = st ? 'Gerätehaus · ' + (from ? f(from) : '') + '–' + (to ? f(to) : '') : p.from && p.to ? 'ab ' + f(p.from) + ' – bis ' + f(p.to) : (p.from ? 'ab ' + f(p.from) : 'bis ' + f(p.to));
-    var bad = timeIssue(p, kind);
-    return '<button type="button" class="ptm' + (bad ? ' bad' : '') + '" data-' + kind + 'time="' + esc(p.id) + '">' + ic(bad ? 'alert' : st ? 'home' : 'clock') + '<span>' + esc(txt) + (bad ? ' · ' + esc(bad) : '') + '</span></button>';
+  function personTime(p, bad) {
+    var st = atStation(p), f = p.at_station ? function (v) { return v.slice(11, 16); } : timeShort; // Pauschale ohne Datum, sonst bricht die Zeile um
+    var txt = !hasTime(p) ? (st ? 'Gerätehaus' : 'ganze Zeit')
+      : st || (p.from && p.to) ? (p.from || data.start ? f(p.from || data.start) : '') + '–' + (p.to || data.end ? f(p.to || data.end) : '')
+      : p.from ? 'ab ' + f(p.from) : 'bis ' + f(p.to);
+    return '<small class="' + (bad ? 'bad' : st || hasTime(p) ? 'on' : '') + '">' + (st ? ic('home') : hasTime(p) ? ic('clock') : '') + esc(txt) + '</small>';
+  }
+  function timeMark(v) {
+    if (!hasTime(v)) return '';
+    var f = timeShort, bad = vTimeIssue(v);
+    var txt = v.from && v.to ? 'ab ' + f(v.from) + ' – bis ' + f(v.to) : (v.from ? 'ab ' + f(v.from) : 'bis ' + f(v.to));
+    return '<button type="button" class="ptm' + (bad ? ' bad' : '') + '" data-vtime="' + esc(v.id) + '">' + ic(bad ? 'alert' : 'clock') + '<span>' + esc(txt) + (bad ? ' · ' + esc(bad) : '') + '</span></button>';
   }
   window.EUEDOK.personTime = { candidates: timeCandidates, needDaySelect: needDaySelect, days: rangeDays }; // für Tests
 
@@ -902,7 +913,7 @@
       var f = c ? cfg.fields.vehicle.map(function (d) { return fieldControl(d, c.fields[d.id], 'vehicle', v.id); }).join('') : '';
       // Zeit-Knopf neben (nicht in) der Umschaltzeile, sonst schaltet ein Klick das Fahrzeug ab
       var tb = c && timeBtnOn(c, 'v') ? timeBtn(c, 'v', v.label) : '';
-      var tm = c ? (timeMark(c, 'v') || (anyTime ? '<div class="ptq">ganze Zeit</div>' : '')) : '';
+      var tm = c ? (timeMark(c) || (anyTime ? '<div class="ptq">ganze Zeit</div>' : '')) : '';
       return '<div class="veh' + (c ? ' on' : '') + (c && c.status_added ? ' auto' : '') + '"' + (c && vTimeIssue(c) ? ' data-req="vtime"' : '') + '><div class="vh"><div class="top-row" data-veh="' + esc(v.id) + '" role="button" tabindex="0" aria-pressed="' + (c ? 'true' : 'false') + '"><span class="vck">' + ic('check') + '</span>' +
         '<div class="nm"><b>' + esc(v.label) + '</b><span>' + esc(sub) + '</span></div></div>' + tb + '</div>' + (c && c.status_added ? '<div class="vtl">' + tm + '<span class="vauto">' + (tm ? '· ' : '') + 'lt. Divera Status</span></div>' : tm) + f + '</div>';
     }).join('') || '<span class="hint">Keine Fahrzeuge hinterlegt.</span>';
