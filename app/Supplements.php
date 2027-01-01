@@ -389,6 +389,7 @@ final class Supplements
         }
         $pre = array_column($tpl['elements'], 'prefilled', 'id');
         $set = [];
+        $flat = empty($tpl['flatten']) ? null : []; // nur was hier befüllt wird, wird fest übernommen
         foreach ($tpl['fields'] as $f) {
             if ($f['source'] === 'empty') {
                 continue;
@@ -396,7 +397,14 @@ final class Supplements
             $v = (string) ($values[$f['key']] ?? '');
             if (isset($f['el'])) {
                 $set[$f['el']] = self::printed($f, $v);
+                if ($flat !== null && trim($set[$f['el']]) !== '') {
+                    $flat[] = $f['el'];
+                }
                 continue;
+            }
+            // eine Auswahl kann aus mehreren PDF-Feldern bestehen
+            if ($flat !== null && $v !== '') {
+                array_push($flat, ...array_column($f['options'], 'el'));
             }
             foreach ($f['options'] as $o) {
                 if ($v !== '' || !empty($pre[$o['el']])) {
@@ -404,7 +412,7 @@ final class Supplements
                 }
             }
         }
-        return PdfForm::fill((string) file_get_contents($path), $set);
+        return PdfForm::fill((string) file_get_contents($path), $set, $flat);
     }
 
     /** PDF ohne Formularfelder: Text an die hinterlegten Positionen (wie Einsatzbestätigungen). */

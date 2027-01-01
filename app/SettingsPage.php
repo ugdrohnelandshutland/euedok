@@ -528,6 +528,7 @@ final class SettingsPage
             'file' => $file,
             'name' => $name,
             'uploaded_at' => now_iso(),
+            'flatten' => !empty($old['flatten']),
             'pages' => $info['pages'],
             'elements' => $info['elements'],
             'fields' => $old ? Supplements::remapFields($old['elements'], $old['fields'], $info['elements']) : Supplements::suggestFields($info['elements']),
@@ -578,6 +579,9 @@ final class SettingsPage
             $t['label'] = mb_substr(post_str('label'), 0, 80) ?: $t['label'];
             $t['available'] = isset(Supplements::AVAILABLE[post_str('available')]) ? post_str('available') : $t['available'];
             $t['recipient'] = implode(', ', $rcpt);
+            if ($t['elements']) {
+                $t['flatten'] = !empty($_POST['flatten']);
+            }
             [$t['fields'], $unsent] = self::supplementFields($t);
             $c['templates'][$i] = $t;
             $_SESSION['supp_template'] = $t['id'];

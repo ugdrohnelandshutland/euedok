@@ -14,6 +14,7 @@ use setasign\Fpdi\PdfParser\Type\PdfIndirectObjectReference;
 use setasign\Fpdi\PdfParser\Type\PdfName;
 use setasign\Fpdi\PdfParser\Type\PdfNull;
 use setasign\Fpdi\PdfParser\Type\PdfNumeric;
+use setasign\Fpdi\PdfParser\Type\PdfStream;
 use setasign\Fpdi\PdfParser\Type\PdfString;
 use setasign\Fpdi\PdfParser\Type\PdfType;
 
@@ -30,7 +31,7 @@ final class PdfForm
     private PdfDictionary $trailer;
     private PdfDictionary $root;
     private ?PdfDictionary $acroForm = null;
-    /** @var list<array{w: float, h: float, x0: float, y0: float, rot: int}> */
+    /** @var list<array{w: float, h: float, x0: float, y0: float, rot: int, obj: int, res: mixed}> */
     private array $pages = [];
     /** @var array<int,int> Objektnummer einer Anmerkung → Seitenindex */
     private array $annotPage = [];
@@ -198,7 +199,7 @@ final class PdfForm
         if (!$d || $depth > 40 || count($this->pages) > 200) {
             return;
         }
-        foreach (['MediaBox', 'CropBox', 'Rotate'] as $k) {
+        foreach (['MediaBox', 'CropBox', 'Rotate', 'Resources'] as $k) {
             if (isset($d->value[$k])) {
                 $inherit[$k] = $d->value[$k];
             }
@@ -220,7 +221,8 @@ final class PdfForm
                 $this->annotPage[$a->value] = count($this->pages);
             }
         }
-        $this->pages[] = ['w' => $rot % 180 ? $h : $w, 'h' => $rot % 180 ? $w : $h, 'x0' => min($b[0], $b[2]), 'y0' => min($b[1], $b[3]), 'rot' => $rot];
+        $this->pages[] = ['w' => $rot % 180 ? $h : $w, 'h' => $rot % 180 ? $w : $h, 'x0' => min($b[0], $b[2]), 'y0' => min($b[1], $b[3]), 'rot' => $rot,
+            'obj' => $node instanceof PdfIndirectObjectReference ? $node->value : 0, 'res' => $inherit['Resources'] ?? null];
     }
 
     private function walkField(mixed $ref, array $inherit, string $parent, int $depth): void
@@ -296,6 +298,7 @@ final class PdfForm
             'dr' => $inherit['DR'] ?? $this->acroForm->value['DR'] ?? null,
             'v' => $inherit['V'] ?? null,
             'widgets' => $widgets,
+            'objs' => array_column($own, 0), // auch unsichtbare, zum Entfernen
             'boxes' => [],
         ];
         if ($type === 'Btn') {
@@ -360,13 +363,15 @@ final class PdfForm
 
     /**
      * @param array<int,string|bool> $values Element-id → Text bzw. Kästchen an/aus; fehlende Elemente bleiben unberührt
+     * @param ?list<int> $flat null = alles bleibt Formular; sonst diese Element-ids fest in die Seite zeichnen und
+     *   als Feld entfernen, der Rest bleibt ausfüllbar (kein Schreibschutz)
      * @return string neues PDF (Original + Anhang)
      */
-    public static function fill(string $raw, array $values): string
+    public static function fill(string $raw, array $values, ?array $flat = null): string
     {
         $f = self::open($raw);
         try {
-            return $f->write($values);
+            return $f->write($values, $flat);
         } catch (PdfFormException $e) {
             throw $e;
         } catch (\Throwable $e) {
@@ -374,12 +379,14 @@ final class PdfForm
         }
     }
 
-    private function write(array $values): string
+    private function write(array $values, ?array $flat): string
     {
         $next = (int) $this->num($this->trailer->value['Size'] ?? null);
         $out = [];   // Objektnummer → [Generation, Inhalt]
         $dicts = []; // geänderte Wörterbücher: Objektnummer → [Generation, PdfDictionary]
         $fonts = [];
+        $draw = [];  // Seitenindex → [XObject-Referenz, cm]
+        $gone = [];  // Feld- und Widget-Objektnummern, die entfallen
         $add = static function (string $body) use (&$out, &$next): int {
             $out[$next] = [0, $body];
             return $next++;
@@ -418,6 +425,19 @@ final class PdfForm
                         throw new PdfFormException('In dieses Feld passen höchstens ' . $field['max'] . ' Zeichen, es sind ' . strlen($ansi) . '. Bitte kürzen.', $obj);
                     }
                 }
+                if (in_array($obj, $flat ?? [], true)) {
+                    foreach ($field['widgets'] as $w) {
+                        $d = $this->dict(PdfIndirectObjectReference::create($w['obj'], 0));
+                        if ($this->hidden($d)) {
+                            continue;
+                        }
+                        // unser Erscheinungsbild füllt das Rechteck bereits passend, auch gedreht (/MK /R)
+                        $ap = $this->textAppearance($field, $d, $w, $ansi, $pick, $obj, $fonts, $add);
+                        $draw[$w['page']][] = [$ap, '1 0 0 1 ' . self::n($w['rect'][0]) . ' ' . self::n($w['rect'][1])];
+                    }
+                    $gone += array_fill_keys([$obj, ...$field['objs']], true);
+                    continue;
+                }
                 foreach ($field['widgets'] as $w) {
                     $d = $edit($w['obj']);
                     $ap = $this->textAppearance($field, $d, $w, $ansi, $pick, $obj, $fonts, $add);
@@ -434,7 +454,9 @@ final class PdfForm
                     }
                 }
                 $d->value['V'] = PdfHexString::create(strtoupper(bin2hex("\xFE\xFF" . mb_convert_encoding($value, 'UTF-16BE', 'UTF-8'))));
-                $d->value['Ff'] = PdfNumeric::create($field['ff'] | 1);
+                if ($flat === null) {
+                    $d->value['Ff'] = PdfNumeric::create($field['ff'] | 1);
+                }
                 continue;
             }
             $given = array_filter($field['boxes'], static fn ($b) => array_key_exists($b['id'], $values));
@@ -447,10 +469,16 @@ final class PdfForm
                     $onState = $b['on'];
                 }
             }
+            // Kästchen eines Felds teilen sich den Wert, daher immer das ganze Feld
+            $fixed = array_intersect(array_column($field['boxes'], 'id'), $flat ?? []) !== [];
             foreach ($field['boxes'] as $b) {
                 // bei Optionsfeldern bleibt ein nicht angesprochenes Kästchen nur an, wenn kein anderes gewählt ist
                 $on = $onState !== null ? $b['on'] === $onState : (!array_key_exists($b['id'], $values) && $b['checked']);
                 foreach ($b['widgets'] as $w) {
+                    if ($fixed) {
+                        $this->drawCheck($w, $on ? $b['on'] : 'Off', $draw, $add);
+                        continue;
+                    }
                     $d = $edit($w['obj']);
                     $d->value['AS'] = PdfName::create($on ? $b['on'] : 'Off');
                     unset($d->value['AA']);
@@ -462,23 +490,42 @@ final class PdfForm
                     $onState = $b['on'];
                 }
             }
+            if ($fixed) {
+                $gone += array_fill_keys([$obj, ...$field['objs']], true);
+                continue;
+            }
             $d = $edit($obj);
             unset($d->value['DV'], $d->value['AA']);
             $d->value['V'] = PdfName::create($onState ?? 'Off');
-            $d->value['Ff'] = PdfNumeric::create($field['ff'] | 1);
+            if ($flat === null) {
+                $d->value['Ff'] = PdfNumeric::create($field['ff'] | 1);
+            }
+        }
+
+        if ($gone) {
+            $this->flattenPages($draw, $gone, $edit, $add);
         }
 
         // Sonst zeichnen manche Anzeigen die Felder selbst neu
         $need = $this->resolve($this->acroForm->value['NeedAppearances'] ?? null);
-        if ($dicts && $need instanceof PdfBoolean && $need->value) {
+        $need = $dicts && $need instanceof PdfBoolean && $need->value;
+        if ($need || $gone) {
+            // eine gemeinsame Kopie, sonst überschreibt eine Änderung die andere
             $ref = $this->root->value['AcroForm'];
             if ($ref instanceof PdfIndirectObjectReference) {
-                unset($edit($ref->value)->value['NeedAppearances']);
+                $form = $edit($ref->value);
             } else {
-                $rootRef = $this->trailer->value['Root'];
                 $form = PdfDictionary::create($this->acroForm->value);
+                $edit($this->trailer->value['Root']->value)->value['AcroForm'] = $form;
+            }
+            if ($need) {
                 unset($form->value['NeedAppearances']);
-                $edit($rootRef->value)->value['AcroForm'] = $form;
+            }
+            if ($gone) {
+                $form->value['Fields'] = PdfArray::create($this->prune($this->arr($form->value['Fields'] ?? null), $gone, $edit, 0));
+                if (isset($form->value['CO'])) {
+                    $form->value['CO'] = PdfArray::create($this->without($this->arr($form->value['CO']), $gone));
+                }
             }
         }
 
@@ -506,6 +553,116 @@ final class PdfForm
             }
         }
         return $buf . $xref . "trailer\n<<" . $trailer . '/Prev ' . end($m[1]) . ">>\nstartxref\n" . $pos . "\n%%EOF\n";
+    }
+
+    /* ---------- Fest übernehmen ---------- */
+
+    private function hidden(PdfDictionary $widget): bool
+    {
+        return ((int) $this->num($widget->value['F'] ?? null) & (2 | 32)) !== 0; // Hidden, NoView
+    }
+
+    /** Kästchen-Darstellung des Zustands vormerken; ist sie unbrauchbar, den eigenen Haken, damit kein Kreuz verloren geht. */
+    private function drawCheck(array $w, string $state, array &$draw, \Closure $add): void
+    {
+        $d = $this->dict(PdfIndirectObjectReference::create($w['obj'], 0));
+        if ($this->hidden($d)) {
+            return;
+        }
+        $ap = $this->dict($d->value['AP'] ?? null);
+        $ref = $this->dict($ap->value['N'] ?? null)?->value[$state] ?? null;
+        $form = $this->resolve($ref);
+        $dict = $form instanceof PdfStream ? $form->value->value : [];
+        // PDF-Regel für Darstellungen: BBox samt Matrix (die „Do“ selbst anwendet) auf das Rechteck abbilden
+        $b = array_map(fn ($x) => $this->num($x), $this->arr($dict['BBox'] ?? null));
+        $m = array_map(fn ($x) => $this->num($x), $this->arr($dict['Matrix'] ?? null));
+        [$a, $bb, $c, $dd, $e, $f] = count($m) === 6 ? $m : [1, 0, 0, 1, 0, 0];
+        $xs = $ys = [0];
+        if (count($b) === 4) {
+            $xs = $ys = [];
+            foreach ([[$b[0], $b[1]], [$b[0], $b[3]], [$b[2], $b[1]], [$b[2], $b[3]]] as [$x, $y]) {
+                $xs[] = $a * $x + $c * $y + $e;
+                $ys[] = $bb * $x + $dd * $y + $f;
+            }
+        }
+        [$qw, $qh] = [max($xs) - min($xs), max($ys) - min($ys)];
+        // Als Feld zeigen Anzeigen auch Darstellungen ohne /Subtype oder /BBox, im Seiteninhalt nicht
+        if (!$ref instanceof PdfIndirectObjectReference || $this->name($dict['Subtype'] ?? null) !== 'Form' || $qw <= 0 || $qh <= 0) {
+            if ($state !== 'Off') {
+                $own = $this->checkAppearance($state, $w, $add)->value[$state];
+                $draw[$w['page']][] = [$own->value, '1 0 0 1 ' . self::n($w['rect'][0]) . ' ' . self::n($w['rect'][1])];
+            }
+            return;
+        }
+        [$sx, $sy] = [($w['rect'][2] - $w['rect'][0]) / $qw, ($w['rect'][3] - $w['rect'][1]) / $qh];
+        $draw[$w['page']][] = [$ref->value, self::n($sx) . ' 0 0 ' . self::n($sy) . ' ' . self::n($w['rect'][0] - $sx * min($xs)) . ' ' . self::n($w['rect'][1] - $sy * min($ys))];
+    }
+
+    /** Widgets aus den Seiten nehmen und ihre Darstellungen an den Seiteninhalt anhängen. */
+    private function flattenPages(array $draw, array $gone, \Closure $edit, \Closure $add): void
+    {
+        $stream = static fn (string $c) => PdfIndirectObjectReference::create($add('<</Length ' . strlen($c) . ">>\nstream\n" . $c . "\nendstream"), 0);
+        foreach ($this->pages as $i => $page) {
+            $annots = $this->arr($this->dict(PdfIndirectObjectReference::create($page['obj'], 0))->value['Annots'] ?? null);
+            $keep = $this->without($annots, $gone);
+            if (count($keep) === count($annots)) {
+                continue;
+            }
+            $p = $edit($page['obj']);
+            $p->value['Annots'] = PdfArray::create($keep);
+            if (empty($draw[$i])) {
+                continue;
+            }
+            // geerbte oder geteilte Resources: als eigene Kopie an die Seite
+            $res = PdfDictionary::create($this->dict($page['res'])->value ?? []);
+            $xo = PdfDictionary::create($this->dict($res->value['XObject'] ?? null)->value ?? []);
+            $code = "Q\n";
+            $n = 0;
+            foreach ($draw[$i] as [$obj, $cm]) {
+                do {
+                    $name = 'Fm' . ++$n;
+                } while (isset($xo->value[$name]));
+                $xo->value[$name] = PdfIndirectObjectReference::create($obj, 0);
+                $code .= 'q ' . $cm . ' cm /' . $name . " Do Q\n";
+            }
+            $res->value['XObject'] = $xo;
+            $p->value['Resources'] = $res;
+            $c = $p->value['Contents'] ?? null;
+            $r = $this->resolve($c);
+            $old = $r instanceof PdfArray ? $r->value : ($c instanceof PdfIndirectObjectReference ? [$c] : []);
+            // q … Q: Zustand des Originals darf die Lage nicht verschieben
+            $p->value['Contents'] = PdfArray::create([$stream('q'), ...$old, $stream($code)]);
+        }
+    }
+
+    /** Verweise auf entfallene Objekte streichen. */
+    private function without(array $refs, array $gone): array
+    {
+        return array_values(array_filter($refs, static fn ($r) => !($r instanceof PdfIndirectObjectReference && isset($gone[$r->value]))));
+    }
+
+    /** Entfallene Felder aus dem Baum nehmen, leer gewordene Eltern mit. */
+    private function prune(array $refs, array &$gone, \Closure $edit, int $depth): array
+    {
+        $keep = [];
+        foreach ($refs as $ref) {
+            $d = $ref instanceof PdfIndirectObjectReference && $depth <= 20 ? $this->dict($ref) : null;
+            $kids = $d ? $this->arr($d->value['Kids'] ?? null) : [];
+            if ($kids) {
+                $left = $this->prune($kids, $gone, $edit, $depth + 1);
+                if (!$left) {
+                    $gone[$ref->value] = true;
+                    continue;
+                }
+                if (count($left) < count($kids)) {
+                    $edit($ref->value)->value['Kids'] = PdfArray::create($left);
+                }
+            } elseif ($d && isset($gone[$ref->value])) {
+                continue;
+            }
+            $keep[] = $ref;
+        }
+        return $keep;
     }
 
     /** Text nach Windows-1252; Sonderformen werden ersetzt, alles andere ergibt eine klare Meldung. */

@@ -781,6 +781,8 @@ Bereich unter „Versand & Anbindung“, nach „Einsatzbestätigung“; mehrere
 
 - **Je Vorlage:** Bezeichnung, verfügbar bei (Einsätzen / Übungen / beidem), Empfänger; PDF austauschen,
   entfernen; Anzeige von Dateiname, Seitenzahl und Anzahl erkannter Felder.
+- **Ausgefüllte Felder fest ins PDF übernehmen** (Schalter je Vorlage mit Formularfeldern, Vorgabe aus):
+  siehe „Feldarten im PDF“.
 - **Felder zuordnen:** links die Feldliste, rechts die Vorlage. Das gewählte Feld wird auf der Vorlage
   umrandet, Klick auf der Vorlage wählt die Zeile. Am Handy steht die Vorlage über der Liste.
 - **Je Feld:** *Bezeichnung* (die Namen im PDF sind oft unbrauchbar, z. B. „Text2“) · *Art* (Text,
@@ -809,6 +811,9 @@ Bereich unter „Versand & Anbindung“, nach „Einsatzbestätigung“; mehrere
   dem Bericht sind möglich, sofern sie genau so in der Liste stehen; sonst bleibt das Feld offen. Es gilt immer
   genau ein Wert. Dropdowns mit freier Eingabe sind Textfelder.
 - Unterschriftsfelder und Druckknöpfe bleiben unberührt.
+- **Fest übernehmen** (je Vorlage): Was EÜDOK ausgefüllt hat, wird in den Seiteninhalt gezeichnet und als Feld
+  entfernt. Eine beantwortete Auswahl entfällt ganz, ein Optionsfeld immer als Ganzes. Leere Felder bleiben
+  ausfüllbar und ohne Schreibschutz. Überschriebene Altwerte der Vorlage bleiben auch hier in der Datei auslesbar.
 
 ### Ort, Straße und Statuszeiten
 
@@ -842,7 +847,7 @@ Am Defi-Formular mit PHP und den vorhandenen Bibliotheken erprobt (26.12.2026):
   Hintergrund und Rahmen eines Felds (`/MK`) müssen mitgezeichnet werden, sonst fehlen sie.
 - **Kästchen:** nur auf den vorhandenen Ein-Zustand schalten (`/AS`, `/V`). Der Haken ist dann der des
   Originals und kann je nach Kästchen leicht anders aussehen.
-- Ausgefüllte Felder werden schreibgeschützt (`/Ff`).
+- Ausgefüllte Felder werden schreibgeschützt (`/Ff`), außer mit „Fest übernehmen“ (dann entfallen sie).
 - **Nicht über FPDI importieren:** Dabei gehen die Formularfelder verloren.
 - **PDFs ohne Formularfelder:** Ausweichweg wie bei den Einsatzbestätigungen (Abschnitt 7e), Positionen
   in mm und Text auf die importierte Seite. Hier gibt es die Art „Auswahl“ nicht.

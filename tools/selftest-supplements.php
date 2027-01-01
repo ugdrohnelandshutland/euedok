@@ -269,6 +269,125 @@ $flat = ['label' => 'Flach', 'file' => 'templates/flat.pdf', 'elements' => [], '
 $cases['ohne Formularfelder: PDF erzeugt'] = str_starts_with(Supplements::render($flat, ['m1' => 'Hallo']), '%PDF');
 $cases['ohne Formularfelder: zu lang wird gemeldet'] = rejects(static fn () => Supplements::render($flat, ['m1' => str_repeat('lang ', 40)]), 'zu lang');
 
+/* Fest ins PDF übernehmen */
+/** Aufgelöster Wert eines PDF-Eintrags als einfache PHP-Struktur (Verweise bleiben „n R“). */
+function plain(mixed $v): mixed
+{
+    return match (true) {
+        $v instanceof \setasign\Fpdi\PdfParser\Type\PdfIndirectObjectReference => $v->value . ' R',
+        $v instanceof \setasign\Fpdi\PdfParser\Type\PdfDictionary, $v instanceof \setasign\Fpdi\PdfParser\Type\PdfArray => array_map(plain(...), $v->value),
+        default => $v?->value,
+    };
+}
+function obj(string $pdf, int $n): mixed
+{
+    $v = (new PdfParser(StreamReader::createByString($pdf)))->getIndirectObject($n)->value;
+    return plain($v instanceof \setasign\Fpdi\PdfParser\Type\PdfStream ? $v->value : $v);
+}
+/** Rohtext des zuletzt geschriebenen Objekts. */
+function body(string $pdf, string|int $ref): string
+{
+    preg_match_all('/(?<![0-9])' . (int) $ref . ' 0 obj\n(.*?)\nendobj/s', $pdf, $m);
+    return (string) end($m[1]);
+}
+/** Gezeichnetes auf der Seite: Inhalt des letzten Teils und die Inhalte der dort benutzten XObjects. */
+function drawn(string $pdf, int $page): array
+{
+    $p = obj($pdf, $page);
+    $code = body($pdf, end($p['Contents']));
+    preg_match_all('~q ([^\n]+) cm /(\w+) Do Q~', $code, $m);
+    return ['cm' => $m[1], 'parts' => $p['Contents'], 'annots' => $p['Annots'], 'xo' => array_map(static fn ($n) => body($pdf, $p['Resources']['XObject'][$n]), $m[2]), 'res' => $p['Resources']];
+}
+$ids = static fn (string $pdf) => array_column(PdfForm::read($pdf)['elements'], 'id');
+$editable = static fn (string $pdf, int $n) => !((int) (obj($pdf, $n)['Ff'] ?? 0) & 1);
+$added = static fn (string $out, string $in) => substr($out, strlen($in));
+
+$out = PdfForm::fill($pdf, [4 => 'Ort X'], [4]);
+$d = drawn($out, 13);
+$cases['fest: Textfeld weg, Text als Seiteninhalt'] = !in_array(4, $ids($out), true) && count($ids($out)) === 4 && count($d['parts']) === 2 && $d['cm'] === ['1 0 0 1 100 700'] && str_contains($d['xo'][0], '(Ort X) Tj') && !in_array('4 R', $d['annots'], true) && !in_array('4 R', obj($out, 1)['AcroForm']['Fields'], true);
+$cases['fest: kein /V im Anhang'] = !str_contains($added($out, $pdf), '/V ') && str_starts_with($out, $pdf);
+$out = PdfForm::fill($pdf, [4 => 'Ort X', 5 => ''], [4]);
+$cases['fest: leeres Feld bleibt ausfüllbar'] = in_array(5, $ids($out), true) && $editable($out, 5);
+$out = PdfForm::fill($one('/FT/Tx/V(alt)'), [14 => ''], []);
+$cases['fest: geleerte Vorgabe bleibt ausfüllbar'] = in_array(14, $ids($out), true) && $editable($out, 14) && value($out, 14, 'V') === '';
+$out = PdfForm::fill($pdf, [4 => ''], []);
+$cases['fest: nichts befüllt, nichts entfernt'] = $out === $pdf;
+$out = PdfForm::fill($pdf, [10 => true, 11 => false], [10]);
+$d = drawn($out, 13);
+$cases['fest: Optionsfeld als Ganzes'] = $ids($out) === array_values(array_diff($ids($pdf), [10, 11])) && count($d['cm']) === 2 && !in_array('9 R', obj($out, 1)['AcroForm']['Fields'], true) && !str_contains($added($out, $pdf), '/V ');
+
+/* Auswahl aus getrennten PDF-Feldern über render() */
+$two = form_pdf(extraField: '<</Type/Annot/Subtype/Widget/FT/Btn/T(Haken2)/Rect[120 450 132 462]/V/Ja/AS/Ja/AP<</N<</Ja 7 0 R/Off 8 0 R>>>>>>', annot14: true);
+Storage::writeRaw('templates/two.pdf', $two);
+$ct = ['file' => 'templates/two.pdf', 'elements' => PdfForm::read($two)['elements'], 'flatten' => true, 'fields' => [
+    ['key' => 'c', 'art' => 'choice', 'source' => 'fill', 'options' => [['el' => 6, 'label' => 'A'], ['el' => 14, 'label' => 'B']]],
+    ['key' => 't', 'art' => 'text', 'source' => 'fill', 'el' => 4],
+    ['key' => 'l', 'art' => 'text', 'source' => 'empty', 'el' => 5],
+]];
+$out = Supplements::render($ct, ['c' => 'A', 't' => '']);
+$cases['fest: beantwortete Auswahl ganz, leerer Text offen'] = !array_intersect([6, 14], $ids($out)) && in_array(4, $ids($out), true) && in_array(5, $ids($out), true);
+$out = Supplements::render($ct, ['c' => '', 't' => 'x']);
+$cases['fest: offene und geleerte Auswahl bleibt ausfüllbar'] = !array_diff([6, 14, 5], $ids($out)) && !in_array(4, $ids($out), true) && $editable($out, 6) && $editable($out, 14) && obj($out, 14)['AS'] === 'Off';
+$out = Supplements::render(['flatten' => false] + $ct, ['c' => 'A', 't' => 'x']);
+$cases['fest aus in render: alles bleibt Feld, schreibgeschützt'] = count($ids($out)) === count($ids($two)) && !$editable($out, 4) && !$editable($out, 14);
+
+/* Aufbau-Varianten: Seite ist Objekt 3, eigene Objekte ab 4 */
+function doc(array $objects, string $acro, string $page = '', string $pages = '', string $catalog = ''): string
+{
+    return make_pdf([
+        1 => '<</Type/Catalog/Pages 2 0 R/AcroForm ' . $acro . $catalog . '>>',
+        2 => '<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 595 842]' . $pages . '>>',
+        3 => '<</Type/Page/Parent 2 0 R' . $page . '>>',
+    ] + $objects);
+}
+$tx = static fn (string $extra) => '<</Type/Annot/Subtype/Widget/DA(/Helv 10 Tf 0 g)/Rect[100 300 200 320]' . $extra . '>>';
+$st = static fn (string $c, string $dict = '') => '<<' . $dict . '/Length ' . strlen($c) . ">>\nstream\n$c\nendstream";
+
+$nest = doc([
+    4 => '<</FT/Tx/T(a)/Kids[5 0 R]>>',
+    5 => '<</T(b)/Parent 4 0 R/Kids[6 0 R]>>',
+    6 => $tx('/T(c)/Parent 5 0 R'),
+    7 => '<</FT/Tx/T(p)/Kids[8 0 R 9 0 R]>>',
+    8 => $tx('/T(x)/Parent 7 0 R'),
+    9 => $tx('/T(y)/Parent 7 0 R'),
+    10 => '[6 0 R 8 0 R 9 0 R]',
+], '<</Fields[4 0 R 7 0 R]/CO[6 0 R 9 0 R]>>', '/Annots 10 0 R');
+$out = PdfForm::fill($nest, [6 => 'eins', 8 => 'zwei'], [6, 8]);
+$form = obj($out, 1)['AcroForm'];
+$cases['fest: verschachtelte Kids, leere Eltern weg'] = $form['Fields'] === ['7 R'] && $form['CO'] === ['9 R'] && obj($out, 7)['Kids'] === ['9 R'] && drawn($out, 3)['annots'] === ['9 R'] && $ids($out) === [9];
+
+$one6 = [4 => $tx('/FT/Tx/T(a)'), 5 => $tx('/FT/Tx/T(b)')];
+foreach (['direkt' => [$one6, '<</NeedAppearances true/Fields[4 0 R 5 0 R]>>'], 'indirekt' => [$one6 + [6 => '<</NeedAppearances true/Fields[4 0 R 5 0 R]>>'], '6 0 R']] as $art => [$objects, $acro]) {
+    $in = doc($objects, $acro, '/Annots[4 0 R 5 0 R]');
+    $out = PdfForm::fill($in, [4 => 'x'], [4]);
+    $form = $art === 'direkt' ? obj($out, 1)['AcroForm'] : obj($out, 6);
+    $cases["fest: AcroForm $art mit NeedAppearances"] = $form === ['Fields' => ['5 R']] && $ids($out) === [5];
+}
+
+$res = '/Resources<</ProcSet[/PDF]/XObject 5 0 R>>';
+foreach (['ohne' => '', 'Strom' => '/Contents 6 0 R', 'Feld' => '/Contents[6 0 R 7 0 R]', 'Verweis auf Feld' => '/Contents 8 0 R'] as $art => $contents) {
+    $in = doc([4 => $tx('/FT/Tx/T(a)'), 5 => '<</Fm1 9 0 R>>', 6 => $st('0 0 1 1 re f'), 7 => $st(''), 8 => '[6 0 R 7 0 R]', 9 => $st('', '/Subtype/Form/BBox[0 0 1 1]')], '<</Fields[4 0 R]>>', '/Annots[4 0 R]' . $contents, $res);
+    $out = PdfForm::fill($in, [4 => 'x'], [4]);
+    $d = drawn($out, 3);
+    $want = ['ohne' => [], 'Strom' => ['6 R'], 'Feld' => ['6 R', '7 R'], 'Verweis auf Feld' => ['6 R', '7 R']][$art];
+    $cases["fest: Contents $art, geerbte Resources"] = array_slice($d['parts'], 1, -1) === $want && $d['res']['ProcSet'] === ['PDF'] && $d['res']['XObject']['Fm1'] === '9 R' && isset($d['res']['XObject']['Fm2']) && str_contains($d['xo'][0], '(x) Tj') && $d['annots'] === [];
+}
+
+$box = static fn (string $form, string $f = '') => doc([4 => '<</Type/Annot/Subtype/Widget/FT/Btn/T(h)/Rect[100 200 130 220]' . $f . '/AP<</N<</Ja 5 0 R>>>>>>', 5 => $st('0 0 m 1 1 l S', '/Subtype/Form' . $form)], '<</Fields[4 0 R]>>', '/Annots[4 0 R]');
+$cases['fest: Kästchen mit anderer BBox skaliert'] = drawn(PdfForm::fill($box('/BBox[5 5 15 15]'), [4 => true], [4]), 3)['cm'] === ['3 0 0 2 85 190'];
+$cases['fest: Matrix der Darstellung berücksichtigt'] = drawn(PdfForm::fill($box('/BBox[0 0 10 20]/Matrix[0 1 -1 0 0 0]'), [4 => true], [4]), 3)['cm'] === ['1.5 0 0 2 130 200'];
+foreach (['/Subtype' => str_replace('/Subtype/Form', '/Unknown/Form', $box('/BBox[0 0 10 10]')), '/BBox' => $box('')] as $art => $in) {
+    $d = drawn(PdfForm::fill($in, [4 => true], [4]), 3);
+    $cases["fest: Darstellung ohne $art, eigener Haken statt verlorenem Kreuz"] = $d['cm'] === ['1 0 0 1 100 200'] && str_contains($d['xo'][0], '/Subtype/Form') && str_contains($d['xo'][0], ' l S');
+}
+$off = PdfForm::fill($box('/BBox[0 0 10 10]'), [4 => false], [4]);
+$cases['fest: ohne Off-Darstellung nichts gezeichnet, Feld weg'] = $ids($off) === [] && obj($off, 3)['Annots'] === [] && !isset(obj($off, 3)['Contents']);
+$hid = PdfForm::fill($box('/BBox[0 0 10 10]', '/F 2'), [4 => true], [4]);
+$cases['fest: verstecktes Widget nicht gezeichnet'] = $ids($hid) === [] && !isset(obj($hid, 3)['Contents']);
+$rot = static fn (string $page) => drawn(PdfForm::fill(doc([4 => $tx('/FT/Tx/T(a)/MK<</R 90>>')], '<</Fields[4 0 R]>>', '/Annots[4 0 R]' . $page), [4 => 'x'], [4]), 3);
+$d = $rot('');
+$cases['fest: gedrehtes Widget und gedrehte Seite'] = $d['cm'] === ['1 0 0 1 100 300'] && str_contains($d['xo'][0], '/BBox[0 0 20 100]/Matrix[0 1 -1 0 100 0]') && $rot('/Rotate 90')['cm'] === $d['cm'];
+
 $failed = 0;
 foreach ($cases as $name => $ok) {
     $failed += $ok ? 0 : 1;

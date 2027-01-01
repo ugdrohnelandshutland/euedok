@@ -501,6 +501,7 @@ $listEditor = static function (string $name, array $items, array $cols, bool $so
             <label class="f">Verfügbar bei <select class="in" name="available"><?php foreach (Supplements::AVAILABLE as $k => $l): ?><option value="<?= $k ?>"<?= $k === $cur['available'] ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select></label>
           </div>
           <label class="f">Empfänger (Vorschlag beim Senden) <input class="in" name="recipient" value="<?= e($cur['recipient']) ?>" inputmode="email" autocapitalize="none"></label>
+          <?php if (!$manual) { echo $toggle('flatten', !empty($cur['flatten']), 'Ausgefüllte Felder fest ins PDF übernehmen', 'Sie sind danach wie gedruckt und nicht mehr als Formularfeld änderbar. Leere Felder bleiben ausfüllbar.'); } ?>
           <?php $pre = count(array_filter($cur['elements'], static fn ($x) => $x['prefilled'])); if ($pre): ?>
           <div class="msg warn"><?= icon('alert') ?><span><?= $pre ?> <?= $pre === 1 ? 'Feld der Vorlage ist' : 'Felder der Vorlage sind' ?> bereits ausgefüllt. Diese Werte bleiben im fertigen PDF auslesbar, auch wenn sie überschrieben werden.</span></div>
           <?php endif; ?>
